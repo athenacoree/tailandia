@@ -627,7 +627,8 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
         const screenWidth = kind === 'condo' ? 3.12 : 2.74;
         const screenHeight = kind === 'condo' ? 1.72 : 1.52;
         const screenZ = -interior.bounds.maxZ + 0.21;
-        camera.updateMatrixWorld();\n        const corners = [
+        camera.updateMatrixWorld();
+        const corners = [
           new THREE.Vector3(-screenWidth / 2, 1.92 + screenHeight / 2, screenZ),
           new THREE.Vector3(screenWidth / 2, 1.92 + screenHeight / 2, screenZ),
           new THREE.Vector3(screenWidth / 2, 1.92 - screenHeight / 2, screenZ),
@@ -648,10 +649,10 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
           setTvScreenStyle({ display: 'block', left, top, width: Math.max(1,right-left), height: Math.max(1,bottom-top), clipPath: `polygon(${polygon})` });
         } else {
           tvScreenStyleRef.current = false;
-          tvScreenStyleRef.current = false;
-        setTvScreenStyle({ display: 'none' });
+          setTvScreenStyle({ display: 'none' });
         }
       } else if ((!tvPoweredRef.current || activeRoomRef.current !== 'sala') && tvScreenStyleRef.current) {
+        tvScreenStyleRef.current = false;
         setTvScreenStyle({ display: 'none' });
       }
       renderer.render(scene, camera);
