@@ -77,7 +77,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   const [sofaPosture, setSofaPosture] = useState<'standing' | 'sitting' | 'lying'>('standing');
   const [showSofaMenu, setShowSofaMenu] = useState(false);
   const [tvOpen, setTvOpen] = useState(false);
-  const [tvPowered, setTvPowered] = useState(false);
+  const [tvPowered, setTvPowered] = useState(false);\n  const tvPoweredRef = useRef(false);\n  const [tvScreenStyle, setTvScreenStyle] = useState<React.CSSProperties>({ display: 'none' });\n  const tvScreenStyleRef = useRef(true);\n  tvPoweredRef.current = tvPowered;
   const [activeArt, setActiveArt] = useState<InteriorArtworkMeta | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
   const [bathAction, setBathAction] = useState<'shower' | 'tub' | null>(null);
@@ -402,7 +402,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
     let frameId = 0;
     let alive = true;
     let lastTime = performance.now();
-    let elapsed = 0;
+    let elapsed = 0;\n    let lastTvProjection = 0;
 
     function afterDraw(cb: () => void) {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -617,6 +617,35 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
         controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.55, 2.5);
       }
 
+      if (tvPoweredRef.current && activeRoomRef.current === 'sala' && now - lastTvProjection > 80) {
+        lastTvProjection = now;
+        const screenWidth = kind === 'condo' ? 3.12 : 2.74;
+        const screenHeight = kind === 'condo' ? 1.72 : 1.52;
+        const screenZ = -interior.bounds.maxZ + 0.21;
+        const corners = [
+          new THREE.Vector3(-screenWidth / 2, 1.92 + screenHeight / 2, screenZ),
+          new THREE.Vector3(screenWidth / 2, 1.92 + screenHeight / 2, screenZ),
+          new THREE.Vector3(screenWidth / 2, 1.92 - screenHeight / 2, screenZ),
+          new THREE.Vector3(-screenWidth / 2, 1.92 - screenHeight / 2, screenZ),
+        ];
+        const rect = container.getBoundingClientRect();
+        const points = corners.map(point => {
+          point.project(camera);
+          return { x: (point.x * 0.5 + 0.5) * rect.width, y: (-point.y * 0.5 + 0.5) * rect.height, z: point.z };
+        });
+        if (points.every(p => p.z > -1 && p.z < 1)) {
+          const left = Math.min(...points.map(p => p.x));
+          const top = Math.min(...points.map(p => p.y));
+          const right = Math.max(...points.map(p => p.x));
+          const bottom = Math.max(...points.map(p => p.y));
+          const polygon = points.map(p => `${((p.x-left)/Math.max(1,right-left))*100}% ${((p.y-top)/Math.max(1,bottom-top))*100}%`).join(', ');
+          tvScreenStyleRef.current = true;\n          setTvScreenStyle({ display: 'block', left, top, width: Math.max(1,right-left), height: Math.max(1,bottom-top), clipPath: `polygon(${polygon})` });
+        } else {
+          tvScreenStyleRef.current = false;\n          tvScreenStyleRef.current = false;\n        setTvScreenStyle({ display: 'none' });
+        }
+      } else if ((!tvPoweredRef.current || activeRoomRef.current !== 'sala') && tvScreenStyleRef.current) {
+        setTvScreenStyle({ display: 'none' });
+      }
       renderer.render(scene, camera);
       if (isSoftwareGl) afterDraw(tick);
       else frameId = requestAnimationFrame(tick);
@@ -915,7 +944,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
           open={tvOpen}
           onClose={() => setTvOpen(false)}
           onPowerOff={() => { setTvOpen(false); setTvPowered(false); }}
-          screenMode={activeRoom === 'sala'}
+          screenMode={activeRoom === 'sala'}\n          screenStyle={tvScreenStyle}
         />
       )}
     </div>
