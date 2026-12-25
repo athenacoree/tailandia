@@ -329,6 +329,8 @@ export function buildStoreScene(initialAppearance: CharacterAppearance): StoreSc
     makeMat('#0B6E69', 0.42, 0.12)
   );
   checkout.position.set(5.2, 0.48, 8.2);
+  checkout.userData.workCounter = true;
+  shelfHitMeshes.push(checkout);
   const posMonitor = new THREE.Mesh(
     new THREE.BoxGeometry(0.46, 0.32, 0.06),
     makeMat('#0F172A', 0.25, 0.5, { emissive: '#38BDF8', emissiveIntensity: 0.45 })
