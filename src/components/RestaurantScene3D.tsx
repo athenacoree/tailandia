@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CharacterAppearance } from '../types/game';
+import { OUTFITS } from '../data/worldMeta';
+import { animateCharacterIdle, animateCharacterWalk, attachPlayerMarker, buildCompositeCharacter, setCharacterSeated } from '../three/characterBuilder';
 
 interface RestaurantScene3DProps {
   currentJobId: string | null;
@@ -125,11 +127,19 @@ export default function RestaurantScene3D({ currentJobId, appearance, onComplete
     const menu=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.0,0.12),dark);menu.position.set(3.25,1.65,-3.25);scene.add(menu);
     const menuLines=new THREE.Group();for(let i=0;i<4;i++){const line=new THREE.Mesh(new THREE.BoxGeometry(0.68,0.045,0.035),mat(i===0?'#E9B85D':'#EADCC5'));line.position.set(3.25,1.95-i*0.2,-3.17);menuLines.add(line);}scene.add(menuLines);
 
-    // Decorative customers as simple low-poly seated figures
-    for(const [x,z,shirt] of [[0.7,0.8,'#477B91'],[2.3,0.6,'#9B6B42']] as [number,number,string][]){
-      const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.22,0.48,4,8),mat(shirt));body.position.set(x,1.35,z-0.62);scene.add(body);
-      const head=new THREE.Mesh(new THREE.SphereGeometry(0.19,12,10),mat('#C88D67'));head.position.set(x,1.72,z-0.62);scene.add(head);
-    }
+    // Customers use the game's real avatar builder and existing wardrobe assets.
+    const customerLooks: CharacterAppearance[] = [
+      { ...appearance, gender: 'female', outfitId: OUTFITS.find(o => o.id === 'out_island')?.id ?? appearance.outfitId, hairStyle: 'long_wave', accessoryId: 'acc_none' },
+      { ...appearance, gender: 'male', outfitId: OUTFITS.find(o => o.id === 'out_student')?.id ?? appearance.outfitId, hairStyle: 'short_crop', accessoryId: 'acc_none' },
+    ];
+    const customers = customerLooks.map((look, index) => {
+      const customer = buildCompositeCharacter(look, 0.94);
+      customer.group.position.set(index === 0 ? 0.7 : 2.3, 0, index === 0 ? 0.18 : -0.02);
+      customer.group.rotation.y = index === 0 ? Math.PI * 0.88 : Math.PI * 0.92;
+      setCharacterSeated(customer, true);
+      scene.add(customer.group);
+      return customer;
+    });
 
     // Stations are visible, colored markers attached to the physical work areas.
     TASKS.forEach((task,index)=>{
@@ -147,13 +157,11 @@ export default function RestaurantScene3D({ currentJobId, appearance, onComplete
     door.position.set(3.35,1.05,3.35); door.userData.exitRestaurant=true; scene.add(door); clickable.push(door);
     const doorGlow=new THREE.Mesh(new THREE.BoxGeometry(1.1,0.12,0.16),mat('#E8B85D'));doorGlow.position.set(3.35,2.2,3.35);scene.add(doorGlow);
 
-    // Player avatar proxy with appearance colors
-    const player=new THREE.Group();
-    const shirt=new THREE.Mesh(new THREE.CapsuleGeometry(0.25,0.62,5,10),mat(appearance.gender==='female'?'#A64F65':'#315D73'));
-    shirt.position.y=0.86; player.add(shirt);
-    const head=new THREE.Mesh(new THREE.SphereGeometry(0.22,14,12),mat(appearance.skinColor||'#C88D67'));head.position.y=1.48;player.add(head);
-    const hair=new THREE.Mesh(new THREE.SphereGeometry(0.225,14,10),mat(appearance.hairColor||'#30251F'));hair.scale.y=0.55;hair.position.y=1.61;player.add(hair);
-    player.position.set(0,0,2.2); scene.add(player);
+    // The playable character is the exact same articulated avatar used in the city, park and home.
+    const player = buildCompositeCharacter(appearance, 1);
+    attachPlayerMarker(player);
+    player.group.position.set(0, 0, 2.2);
+    scene.add(player.group);
 
     const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
     let target:THREE.Vector3|null=null;
@@ -188,8 +196,9 @@ export default function RestaurantScene3D({ currentJobId, appearance, onComplete
       const now=performance.now(),dt=Math.min(0.05,(now-last)/1000);last=now;
       const dx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
       const dz=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
-      if(dx||dz){target=null;player.position.x=THREE.MathUtils.clamp(player.position.x+dx*dt*3.0,-3.4,3.4);player.position.z=THREE.MathUtils.clamp(player.position.z+dz*dt*3.0,-2.8,2.8);}
-      else if(target){const delta=target.clone().sub(player.position);delta.y=0;if(delta.length()>0.18){delta.normalize();player.position.addScaledVector(delta,dt*2.7);}else {target=null;if(pendingTask){const id=pendingTask;pendingTask=null;if(!doneRef.current.includes(id)){setDone(current=>current.includes(id)?current:[...current,id]);const task=TASKS.find(item=>item.id===id);setNotice('Tarea completada: '+(task?.label||'estación')+'.');}}}}
+      if(dx||dz){target=null;player.group.position.x=THREE.MathUtils.clamp(player.group.position.x+dx*dt*3.0,-3.4,3.4);player.group.position.z=THREE.MathUtils.clamp(player.group.position.z+dz*dt*3.0,-2.8,2.8);player.group.rotation.y=Math.atan2(dx,dz);animateCharacterWalk(player,dt,3.0);}
+      else if(target){const delta=target.clone().sub(player.group.position);delta.y=0;if(delta.length()>0.18){delta.normalize();player.group.position.addScaledVector(delta,dt*2.7);player.group.rotation.y=Math.atan2(delta.x,delta.z);animateCharacterWalk(player,dt,2.7);}else {target=null;animateCharacterIdle(player,now/1000,dt);if(pendingTask){const id=pendingTask;pendingTask=null;if(!doneRef.current.includes(id)){setDone(current=>current.includes(id)?current:[...current,id]);const task=TASKS.find(item=>item.id===id);setNotice('Tarea completada: '+(task?.label||'estación')+'.');}}}}
+      if(!dx&&!dz&&!target)animateCharacterIdle(player,now/1000,dt);
       controls.update();renderer.render(scene,camera);raf=requestAnimationFrame(animate);
     };
     animate();
