@@ -101,6 +101,41 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
     handlesRef.current?.updatePlayerAppearance(appearance);
   }, [appearance]);
 
+  // A visible 3D laundry bundle follows the avatar's hand in third-person view.
+  useEffect(() => {
+    const player = handlesRef.current?.player;
+    if (!player || activeRoom !== 'bano' || !holdingLaundry) return;
+
+    const carried = new THREE.Group();
+    const fabric = new THREE.MeshStandardMaterial({ color: '#0B6E69', roughness: 0.92 });
+    const trim = new THREE.MeshStandardMaterial({ color: '#E8D6B8', roughness: 0.95 });
+    const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.12), fabric);
+    shirt.rotation.z = -0.18;
+    const sleeveA = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.12), fabric);
+    sleeveA.position.set(-0.2, 0.02, 0);
+    sleeveA.rotation.z = 0.35;
+    const sleeveB = sleeveA.clone();
+    sleeveB.position.x = 0.2;
+    sleeveB.rotation.z = -0.35;
+    const foldedEdge = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.025, 0.125), trim);
+    foldedEdge.position.set(0, -0.08, 0.005);
+    carried.add(shirt, sleeveA, sleeveB, foldedEdge);
+    carried.position.set(0.34, 1.02, 0.08);
+    carried.rotation.set(-0.15, 0.12, -0.2);
+    player.group.add(carried);
+
+    return () => {
+      player.group.remove(carried);
+      carried.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          object.geometry.dispose();
+          if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
+          else object.material.dispose();
+        }
+      });
+    };
+  }, [holdingLaundry, activeRoom]);
+
   // Apply real lighting change when flipping wall switches or Luz pill
   useEffect(() => {
     handlesRef.current?.setLightsOn(lightsOn);
