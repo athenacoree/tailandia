@@ -172,7 +172,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
                 const sent = invited.includes(person.id);
                 return <div key={person.id} className="flex items-center justify-between gap-3 rounded-2xl bg-white/75 p-3 ring-1 ring-slate-900/5">
                   <div className="min-w-0"><div className="truncate text-sm font-semibold text-slate-900">{person.name}</div><div className="text-xs text-slate-500 capitalize">{person.role} · Afinidad {person.affinity}%</div></div>
-                  <button type="button" onClick={() => inviteGuest(person.id)} disabled={sent} className="tap-spring rounded-xl bg-[#0B6E69] px-3 py-2 text-xs font-semibold text-white disabled:bg-slate-300">{sent ? 'Invitado' : 'Invitar a casa'}</button>
+                  <button type="button" onClick={() => inviteGuest(person.id, person.name)} disabled={sent} className="tap-spring rounded-xl bg-[#0B6E69] px-3 py-2 text-xs font-semibold text-white disabled:bg-slate-300">{sent ? 'Invitado' : 'Invitar a casa'}</button>
                 </div>;
               })}
             </div>
