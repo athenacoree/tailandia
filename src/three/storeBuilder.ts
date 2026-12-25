@@ -241,16 +241,56 @@ export function buildStoreScene(initialAppearance: CharacterAppearance): StoreSc
 
       for (let i = 0; i < 6; i++) {
         const ix = -1.48 + i * 0.59;
-        const bw = 0.34 + ((i + tierIdx) % 2) * 0.1;
-        const bh = 0.28 + ((i * 3 + tierIdx) % 3) * 0.11;
-        const bd = 0.42 + (tierIdx % 2) * 0.14;
         const col = palette[(i + tierIdx) % palette.length];
-        const prod = new THREE.Mesh(
-          new THREE.BoxGeometry(bw, bh, bd),
-          makeMat(col, 0.42, col === '#CBD5E1' || col === '#E2E8F0' ? 0.48 : 0.08)
-        );
-        prod.position.set(ix, sy + 0.03 + bh / 2, (i % 2 === 0 ? -0.16 : 0.16));
-        grp.add(prod);
+        const frontZ = i % 2 === 0 ? -0.16 : 0.16;
+        const mat = makeMat(col, 0.42, col === '#CBD5E1' || col === '#E2E8F0' ? 0.48 : 0.08);
+        let product: THREE.Group | THREE.Mesh;
+
+        if (shelf.id === 'shelf_despensa') {
+          const bottle = new THREE.Group();
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.12, 0.34, 12), mat);
+          body.position.y = 0.19;
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.12, 10), mat);
+          neck.position.y = 0.42;
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.045, 10), makeMat('#F8FAFC', 0.3, 0.1));
+          cap.position.y = 0.5;
+          const label = new THREE.Mesh(new THREE.CylinderGeometry(0.122, 0.122, 0.12, 12), makeMat('#FFF7ED', 0.7, 0));
+          label.position.y = 0.2;
+          bottle.add(body, neck, cap, label);
+          product = bottle;
+        } else if (shelf.id === 'shelf_confort') {
+          const appliance = new THREE.Group();
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.36, 0.3), mat);
+          body.position.y = 0.2;
+          const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.045, 16), makeMat('#CBD5E1', 0.25, 0.45));
+          lid.position.y = 0.4;
+          const base = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.055, 0.25), makeMat('#334155', 0.35, 0.3));
+          base.position.y = 0.035;
+          appliance.add(body, lid, base);
+          product = appliance;
+        } else if (shelf.id === 'shelf_hogar') {
+          const furniture = new THREE.Group();
+          const base = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, 0.34), mat);
+          base.position.y = 0.13;
+          const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.1, 0.3), makeMat('#E7DCCB', 0.85, 0));
+          cushion.position.y = 0.29;
+          const back = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.08), mat);
+          back.position.set(0, 0.46, 0.12);
+          furniture.add(base, cushion, back);
+          product = furniture;
+        } else {
+          const device = new THREE.Group();
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.3, 0.12), mat);
+          body.position.y = 0.18;
+          const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.2), makeMat('#0F172A', 0.2, 0.5, { emissive: '#38BDF8', emissiveIntensity: 0.18 }));
+          screen.position.set(0, 0.19, -0.066);
+          const stand = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), makeMat('#64748B', 0.3, 0.45));
+          stand.position.y = 0.0;
+          device.add(body, screen, stand);
+          product = device;
+        }
+        product.position.set(ix, sy + 0.03, frontZ);
+        grp.add(product);
       }
     });
 
