@@ -101,9 +101,9 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
     handlesRef.current?.setLightsOn(lightsOn);
     const l = sceneLightsRef.current;
     if (l) {
-      l.hemi.intensity = lightsOn ? 1.35 : 0.24;
-      l.key.intensity = lightsOn ? 1.65 : 0.28;
-      l.fill.intensity = lightsOn ? 0.65 : 0.14;
+      l.hemi.intensity = lightsOn ? 1.05 : 0.07;
+      l.key.intensity = lightsOn ? 1.25 : 0.08;
+      l.fill.intensity = lightsOn ? 0.42 : 0.035;
       l.scene.background = new THREE.Color(
         lightsOn ? (kind === 'condo' ? '#E2E8F0' : '#F3EDE1') : '#1E293B'
       );
