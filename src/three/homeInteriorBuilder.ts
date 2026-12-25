@@ -416,7 +416,9 @@ export function buildHomeInterior(
   mullionH.position.set(0, windowY, -roomD / 2 + 0.025);
   backWall.add(windowGlass, frameTop, frameBottom, frameLeft, frameRight, mullionV, mullionH);
 
-  backWall.position.set(0, wallH / 2, -roomD / 2 - wallT / 2);
+  // Child meshes already use room/world coordinates; applying another group offset
+  // displaced the rear wall away from the TV and artwork mounted on that wall.
+  backWall.position.set(0, 0, 0);
   const frontWall = new THREE.Mesh(new THREE.BoxGeometry(roomW + wallT, wallH, wallT), accentMat);
   frontWall.position.set(0, wallH / 2, roomD / 2 + wallT / 2);
   const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, roomD + wallT), wallMat);
