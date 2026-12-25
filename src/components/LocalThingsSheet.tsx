@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Building2, Coffee, DoorOpen, Flame, Flower2, Home, Shield, Sparkles, Trees } from 'lucide-react';
 import {
   CAFE_DRINKS,
@@ -21,6 +21,7 @@ interface LocalThingsSheetProps {
   onBuyHome: (homeId: string, price: number, name: string, assetId?: string) => void;
   onEnterPark: () => void;
   onEnterHome: (kind: 'house' | 'condo', title: string) => void;
+  onWorkShift: () => void;
 }
 
 export const LocalThingsSheet: React.FC<LocalThingsSheetProps> = ({
@@ -30,7 +31,11 @@ export const LocalThingsSheet: React.FC<LocalThingsSheetProps> = ({
   onBuyHome,
   onEnterPark,
   onEnterHome,
+  onWorkShift,
 }) => {
+  const [cafeTasks, setCafeTasks] = useState([false, false, false]);
+  const cafeJobActive = state.currentJobId === 'barista' || state.currentJobId === 'cafe_assistant';
+  const cafeTasksDone = cafeTasks.every(Boolean);
   if (kind === 'housing') {
     return (
       <div className="space-y-5">
@@ -236,6 +241,48 @@ export const LocalThingsSheet: React.FC<LocalThingsSheetProps> = ({
           <p className="text-xs text-slate-600">{meta.subtitle}</p>
         </div>
       </div>
+
+      {kind === 'cafe' && (
+        <section className="surface-card rounded-3xl border border-amber-200/70 p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-amber-700">Turno de cafetería</div>
+              <h4 className="mt-1 text-sm font-bold text-slate-900">Atiende el mostrador</h4>
+              <p className="mt-1 text-xs text-slate-600">Completa las tareas del turno para cobrar mediante el sistema de salario del juego.</p>
+            </div>
+            <span className="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-800">Barista</span>
+          </div>
+          {cafeJobActive ? (
+            <>
+              <div className="mt-4 space-y-2">
+                {['Preparar Cha Yen y bebidas del pedido', 'Entregar los pedidos en el mostrador', 'Limpiar la barra y reponer vasos'].map((task, index) => (
+                  <label key={task} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-white/80 px-3 py-2 text-xs text-slate-700 ring-1 ring-slate-900/5">
+                    <input
+                      type="checkbox"
+                      checked={cafeTasks[index]}
+                      onChange={(event) => setCafeTasks((current) => current.map((done, i) => i === index ? event.target.checked : done))}
+                      className="h-4 w-4 accent-[#0B6E69]"
+                    />
+                    <span className={cafeTasks[index] ? 'text-slate-400 line-through' : 'font-semibold'}>{task}</span>
+                  </label>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={!cafeTasksDone}
+                onClick={() => { onWorkShift(); setCafeTasks([false, false, false]); }}
+                className="mt-4 min-h-11 w-full rounded-xl bg-[#0B6E69] px-4 text-xs font-bold text-white disabled:bg-slate-200 disabled:text-slate-500"
+              >
+                {cafeTasksDone ? 'Completar turno y cobrar salario' : 'Completa las 3 tareas para cobrar'}
+              </button>
+            </>
+          ) : (
+            <p className="mt-3 rounded-xl bg-amber-50 px-3 py-3 text-xs leading-relaxed text-amber-900">
+              Para trabajar aquí, selecciona primero el empleo «Barista en cafetería urbana» en Carrera. Después podrás completar estas tareas y cobrar tu turno.
+            </p>
+          )}
+        </section>
+      )}
 
       <div className="grid gap-3.5 md:grid-cols-2">
         {meta.items.map((item) => {
