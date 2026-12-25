@@ -915,6 +915,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
           open={tvOpen}
           onClose={() => setTvOpen(false)}
           onPowerOff={() => { setTvOpen(false); setTvPowered(false); }}
+          screenMode={activeRoom === 'sala'}
         />
       )}
     </div>
