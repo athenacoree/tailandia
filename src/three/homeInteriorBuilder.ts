@@ -1391,7 +1391,7 @@ export function buildHomeInterior(
     laundryHitMeshes.push(basketBody, basketBase);
     root.add(basketGroup);
     const foldedLaundry = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.3), makeMat('#0B6E69', 0.95, 0));
-    foldedLaundry.position.set(roomW / 2 - 1.55, 0.48, 2.55);
+    foldedLaundry.position.set(roomW / 2 - 1.55, 0.1, 1.9);
     foldedLaundry.userData.bathAction = 'basket';
     laundryHitMeshes.push(foldedLaundry);
     root.add(foldedLaundry);
