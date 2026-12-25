@@ -81,6 +81,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   const [activeArt, setActiveArt] = useState<InteriorArtworkMeta | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
   const [bathAction, setBathAction] = useState<'shower' | 'tub' | null>(null);
+  const bathActionRef = useRef<'shower' | 'tub' | null>(bathAction);
   const [laundryCount, setLaundryCount] = useState(0);
   const [holdingLaundry, setHoldingLaundry] = useState(false);
   const [showWindowView, setShowWindowView] = useState(false);
@@ -94,6 +95,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   onExitRef.current = onExitHome;
   lightsOnRef.current = lightsOn;
   sofaPostureRef.current = sofaPosture;
+  bathActionRef.current = bathAction;
 
   const currentRoomMeta = HOME_ROOMS.find((r) => r.id === activeRoom) ?? HOME_ROOMS[0];
 
@@ -435,8 +437,26 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
       const ix = THREE.MathUtils.clamp(kx + joystickRef.current.x, -1, 1);
       const iy = THREE.MathUtils.clamp(ky + joystickRef.current.y, -1, 1);
       const posture = sofaPostureRef.current;
+      const bathing = bathActionRef.current;
 
-      if (posture !== 'standing') {
+      if (bathing) {
+        moveTargetRef.current = null;
+        if (bathing === 'tub') {
+          pGroup.position.set(-2.3, 0.52, -interior.bounds.maxZ + 0.78);
+          pGroup.rotation.set(0, Math.PI, 0);
+          setCharacterSeated(interior.player, true);
+          interior.player.leftArm.rotation.x = -0.7 + Math.sin(elapsed * 2.2) * 0.12;
+          interior.player.rightArm.rotation.x = -0.7 + Math.sin(elapsed * 2.2 + 0.7) * 0.12;
+        } else {
+          pGroup.position.set(2.9, 0, -interior.bounds.maxZ + 1.0);
+          pGroup.rotation.set(0, Math.PI, 0);
+          setCharacterSeated(interior.player, false);
+          interior.player.leftArm.rotation.x = -0.9 + Math.sin(elapsed * 2.8) * 0.28;
+          interior.player.rightArm.rotation.x = -0.9 + Math.sin(elapsed * 2.8 + 1.2) * 0.28;
+          interior.player.leftElbow.rotation.x = -0.45 + Math.sin(elapsed * 2.8 + 0.4) * 0.18;
+          interior.player.rightElbow.rotation.x = -0.45 + Math.sin(elapsed * 2.8 + 1.5) * 0.18;
+        }
+      } else if (posture !== 'standing') {
         moveTargetRef.current = null;
         if (posture === 'sitting') {
           pGroup.position.set(interior.sofaAnchor.x, 0.14, interior.sofaAnchor.z);
@@ -863,21 +883,11 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
         </div>
       )}
       {bathAction && activeRoom === 'bano' && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/55 p-4" onClick={() => setBathAction(null)}>
-          <section className="w-full max-w-sm rounded-[28px] border border-white/20 bg-slate-900/90 p-5 text-white shadow-2xl backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-3 flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-200">Spa privado · Baño</span>
-              <button onClick={() => setBathAction(null)} className="rounded-full bg-white/10 px-3 py-1 text-xs">Terminar</button>
-            </div>
-            <div className="relative mb-4 flex h-32 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-b from-slate-700 via-cyan-900 to-slate-950">
-              <div className="absolute inset-0 opacity-50" style={{backgroundImage:'radial-gradient(circle at 20% 25%, #dff8ff 0 2px, transparent 3px), radial-gradient(circle at 65% 60%, #dff8ff 0 2px, transparent 3px)', backgroundSize:'36px 32px'}} />
-              <span className="relative text-5xl">{bathAction === 'shower' ? '🚿' : '🛁'}</span>
-              <span className="absolute bottom-3 text-[10px] font-semibold tracking-wide text-cyan-100">Vapor · Agua · Animación de baño</span>
-            </div>
-            <h3 className="text-lg font-bold">{bathAction === 'shower' ? 'Ducha de lluvia' : 'Baño en tina'}</h3>
-            <p className="mt-1 text-xs leading-relaxed text-slate-300">El avatar disfruta de un momento privado. La escena utiliza vapor y encuadres discretos para mantener su privacidad.</p>
-            <button onClick={() => setBathAction(null)} className="mt-4 w-full rounded-full bg-cyan-600 px-4 py-3 text-sm font-bold">Finalizar baño</button>
-          </section>
+        <div className="fixed bottom-24 left-1/2 z-40 w-[min(90vw,360px)] -translate-x-1/2 rounded-2xl border border-white/20 bg-slate-950/85 px-4 py-3 text-white shadow-xl backdrop-blur-xl">
+          <div className="flex items-center justify-between gap-3">
+            <div><span className="block text-[10px] font-bold uppercase tracking-widest text-cyan-200">Actividad en curso</span><b className="text-sm">{bathAction === 'shower' ? 'Ducha de lluvia' : 'Baño en tina'}</b><span className="block text-[10px] text-slate-300">El avatar está realizando la actividad.</span></div>
+            <button onClick={() => setBathAction(null)} className="shrink-0 rounded-full bg-cyan-600 px-4 py-2 text-xs font-bold">Terminar</button>
+          </div>
         </div>
       )}
       {activeRoom === 'bano' && holdingLaundry && (
