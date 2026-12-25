@@ -69,7 +69,7 @@ export const SceneControlsHUD: React.FC<SceneControlsHUDProps> = ({
         <button
           type="button"
           onClick={onToggleCameraMode}
-          className={`nav-pill-glass tap-spring inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+          className={`nav-pill-glass tap-spring inline-flex min-h-[32px] items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold transition-colors ${
             cameraMode === 'first'
               ? 'text-white ring-1 ring-white/60'
               : 'text-slate-900 hover:bg-white'
@@ -102,7 +102,7 @@ export const SceneControlsHUD: React.FC<SceneControlsHUDProps> = ({
 
       {/* Active ride / skateboard banner with Dismount action */}
       {ridingLabel && onExitRide && (
-        <div className="fixed bottom-20 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2">
+        <div className="fixed bottom-16 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2">
           <div className="nav-pill-glass flex items-center gap-3 rounded-full py-1.5 pr-1.5 pl-4 text-xs font-semibold text-slate-900">
             <span className="max-w-[165px] truncate">{ridingLabel}</span>
             <button
@@ -119,7 +119,7 @@ export const SceneControlsHUD: React.FC<SceneControlsHUDProps> = ({
 
       {/* Virtual walking joystick: ONLY visible when in 1ª vista (first-person) & not seated */}
       {cameraMode === 'first' && !ridingLabel && (
-        <div className="fixed bottom-20 left-4 z-20 flex flex-col items-center gap-1 select-none">
+        <div className="fixed bottom-16 left-3 z-20 flex flex-col items-center gap-1 select-none">
           <div
             ref={padRef}
             onPointerDown={(e) => {
@@ -139,11 +139,11 @@ export const SceneControlsHUD: React.FC<SceneControlsHUDProps> = ({
             }}
             onPointerCancel={resetStick}
             aria-label="Joystick para caminar"
-            className="nav-pill-glass relative flex h-[74px] w-[74px] touch-none items-center justify-center rounded-full"
+            className="nav-pill-glass relative flex h-[60px] w-[60px] touch-none items-center justify-center rounded-full"
           >
             <div className="pointer-events-none absolute inset-2 rounded-full border border-dashed border-slate-400/45" />
             <div
-              className="pointer-events-none flex h-8 w-8 items-center justify-center rounded-full bg-[#0B6E69] text-white shadow-md"
+              className="pointer-events-none flex h-7 w-7 items-center justify-center rounded-full bg-[#0B6E69] text-white shadow-md"
               style={{
                 transform: `translate3d(${knob.x}px, ${knob.y}px, 0)`,
               }}
