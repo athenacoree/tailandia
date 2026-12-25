@@ -439,6 +439,11 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
       const posture = sofaPostureRef.current;
       const bathing = bathActionRef.current;
 
+      if (!bathing && activeRoom === 'bano' && holdingLaundry) {
+        interior.player.rightArm.rotation.x = THREE.MathUtils.damp(interior.player.rightArm.rotation.x, -0.72, 7, delta);
+        interior.player.rightElbow.rotation.x = THREE.MathUtils.damp(interior.player.rightElbow.rotation.x, -0.9, 7, delta);
+      }
+
       if (bathing) {
         moveTargetRef.current = null;
         if (bathing === 'tub') {
