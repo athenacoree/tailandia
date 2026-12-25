@@ -821,14 +821,14 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
       <div ref={mountRef} className="h-full w-full touch-none" />
 
       {/* Top-left actions: Exit to City + Store + Light Switch + Smart TV + Independent Room Switcher */}
-      <div className="fixed top-[66px] left-3 z-20 flex max-w-[calc(100vw-6.8rem)] flex-col items-start gap-1.5 sm:top-[68px] sm:gap-2">
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <div className="fixed top-[56px] left-2 z-20 flex max-w-[calc(100vw-5.5rem)] flex-col items-start gap-1 sm:top-[68px] sm:gap-2">
+        <div className="flex flex-wrap items-center gap-1 sm:gap-2">
           <button
             type="button"
             onClick={onExitHome}
-            className="nav-pill-glass tap-spring inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-slate-900 hover:bg-white sm:min-h-[38px] sm:px-3.5"
+            className="nav-pill-glass tap-spring inline-flex min-h-[29px] items-center gap-1 rounded-full px-2 text-[10px] font-semibold text-slate-900 hover:bg-white sm:min-h-[38px] sm:px-3.5"
           >
-            <ArrowLeft className="h-3.5 w-3.5 text-[#0B6E69]" />
+            <ArrowLeft className="h-3 w-3 text-[#0B6E69]" />
             <span>Ciudad</span>
           </button>
 
@@ -836,7 +836,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
             <button
               type="button"
               onClick={onOpenStore}
-              className="tap-spring inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#C88A1E] px-3 text-xs font-semibold text-white shadow-md hover:bg-[#AE7617] sm:min-h-[38px] sm:px-3.5"
+              className="tap-spring inline-flex min-h-[29px] items-center gap-1 rounded-full bg-[#C88A1E] px-2 text-[10px] font-semibold text-white shadow-md hover:bg-[#AE7617] sm:min-h-[38px] sm:px-3.5"
             >
               <Store className="h-3.5 w-3.5" />
               <span>Tienda</span>
@@ -847,7 +847,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
             type="button"
             onClick={() => setLightsOn((v) => !v)}
             aria-pressed={lightsOn}
-            className={`nav-pill-glass tap-spring inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold sm:min-h-[38px] ${
+            className={`nav-pill-glass tap-spring inline-flex min-h-[29px] items-center gap-1 rounded-full px-2 text-[10px] font-semibold sm:min-h-[38px] ${
               lightsOn ? 'text-amber-800' : 'text-slate-600'
             }`}
           >
@@ -863,7 +863,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
             <button
               type="button"
               onClick={() => setTvOpen(true)}
-              className="tap-spring inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-red-600 px-3 text-xs font-semibold text-white shadow-md hover:bg-red-500 sm:min-h-[38px] sm:px-3.5"
+              className="tap-spring inline-flex min-h-[29px] items-center gap-1 rounded-full bg-red-600 px-2 text-[10px] font-semibold text-white shadow-md hover:bg-red-500 sm:min-h-[38px] sm:px-3.5"
             >
               <Tv className="h-3.5 w-3.5" />
               <span>TV</span>
@@ -884,7 +884,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
 
         {/* Strictly mutually exclusive rooms: Sala, Cuarto, Cocina, Comedor, Baño */}
         <div
-          className="nav-pill-glass no-scrollbar flex max-w-[calc(100vw-1.5rem)] items-center gap-0.5 overflow-x-auto rounded-full p-1"
+          className="nav-pill-glass no-scrollbar flex max-w-[calc(100vw-1rem)] items-center gap-0 overflow-x-auto rounded-full p-0.5"
           role="tablist"
           aria-label="Habitaciones de la casa"
         >
@@ -897,7 +897,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveRoom(room.id)}
-                className={`tap-spring shrink-0 rounded-full px-2.5 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap sm:px-3 ${
+                className={`tap-spring shrink-0 rounded-full px-2 py-1 text-[10px] font-bold transition-colors whitespace-nowrap sm:px-3 ${
                   active ? 'bg-[#0B6E69] text-white shadow-sm' : 'text-slate-700 hover:bg-white/80'
                 }`}
               >
