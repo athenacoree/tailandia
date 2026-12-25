@@ -77,8 +77,16 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   const [sofaPosture, setSofaPosture] = useState<'standing' | 'sitting' | 'lying'>('standing');
   const [showSofaMenu, setShowSofaMenu] = useState(false);
   const [tvOpen, setTvOpen] = useState(false);
+  const [tvPowered, setTvPowered] = useState(false);
   const [activeArt, setActiveArt] = useState<InteriorArtworkMeta | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
+  const [bathAction, setBathAction] = useState<'shower' | 'tub' | null>(null);
+  const bathActionRef = useRef<'shower' | 'tub' | null>(bathAction);
+  const [laundryCount, setLaundryCount] = useState(0);
+  const [holdingLaundry, setHoldingLaundry] = useState(false);
+  const holdingLaundryRef = useRef(holdingLaundry);
+  const activeRoomRef = useRef(activeRoom);
+  const [showWindowView, setShowWindowView] = useState(false);
 
   const lightsOnRef = useRef(lightsOn);
   const sofaPostureRef = useRef(sofaPosture);
@@ -89,12 +97,50 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   onExitRef.current = onExitHome;
   lightsOnRef.current = lightsOn;
   sofaPostureRef.current = sofaPosture;
+  bathActionRef.current = bathAction;
+  holdingLaundryRef.current = holdingLaundry;
+  activeRoomRef.current = activeRoom;
 
   const currentRoomMeta = HOME_ROOMS.find((r) => r.id === activeRoom) ?? HOME_ROOMS[0];
 
   useEffect(() => {
     handlesRef.current?.updatePlayerAppearance(appearance);
   }, [appearance]);
+
+  // A visible 3D laundry bundle follows the avatar's hand in third-person view.
+  useEffect(() => {
+    const player = handlesRef.current?.player;
+    if (!player || activeRoom !== 'bano' || !holdingLaundry) return;
+
+    const carried = new THREE.Group();
+    const fabric = new THREE.MeshStandardMaterial({ color: '#0B6E69', roughness: 0.92 });
+    const trim = new THREE.MeshStandardMaterial({ color: '#E8D6B8', roughness: 0.95 });
+    const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.12), fabric);
+    shirt.rotation.z = -0.18;
+    const sleeveA = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.12), fabric);
+    sleeveA.position.set(-0.2, 0.02, 0);
+    sleeveA.rotation.z = 0.35;
+    const sleeveB = sleeveA.clone();
+    sleeveB.position.x = 0.2;
+    sleeveB.rotation.z = -0.35;
+    const foldedEdge = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.025, 0.125), trim);
+    foldedEdge.position.set(0, -0.08, 0.005);
+    carried.add(shirt, sleeveA, sleeveB, foldedEdge);
+    carried.position.set(0.34, 1.02, 0.08);
+    carried.rotation.set(-0.15, 0.12, -0.2);
+    player.group.add(carried);
+
+    return () => {
+      player.group.remove(carried);
+      carried.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          object.geometry.dispose();
+          if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
+          else object.material.dispose();
+        }
+      });
+    };
+  }, [holdingLaundry, activeRoom]);
 
   // Apply real lighting change when flipping wall switches or Luz pill
   useEffect(() => {
@@ -204,7 +250,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
     let rippleLife = 0;
 
     const camera = new THREE.PerspectiveCamera(
-      52,
+      66,
       container.clientWidth / Math.max(1, container.clientHeight),
       0.12,
       40
@@ -243,6 +289,9 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
       ...Array.from(interior.artworkTargets.values()),
       ...interior.sofaHitMeshes,
       ...interior.switchHitMeshes,
+      ...interior.bathHitMeshes,
+      ...interior.laundryHitMeshes,
+      ...interior.windowHitMeshes,
     ];
     if (interior.tvHitMesh) clickable.push(interior.tvHitMesh);
 
@@ -279,7 +328,28 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
           return;
         }
         if (obj.userData.interact === 'tv') {
+          setTvPowered(true);
           setTvOpen(true);
+          return;
+        }
+        if (obj.userData.interact === 'window') {
+          setShowWindowView(true);
+          return;
+        }
+        if (obj.userData.bathAction === 'shower' || obj.userData.bathAction === 'tub') {
+          setBathAction(obj.userData.bathAction);
+          setShowSofaMenu(false);
+          moveTargetRef.current = null;
+          return;
+        }
+        if (obj.userData.bathAction === 'basket') {
+          setHoldingLaundry((held) => {
+            if (held) {
+              setLaundryCount((count) => count + 1);
+              return false;
+            }
+            return true;
+          });
           return;
         }
         if (obj.userData.doorTarget) {
@@ -371,8 +441,31 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
       const ix = THREE.MathUtils.clamp(kx + joystickRef.current.x, -1, 1);
       const iy = THREE.MathUtils.clamp(ky + joystickRef.current.y, -1, 1);
       const posture = sofaPostureRef.current;
+      const bathing = bathActionRef.current;
 
-      if (posture !== 'standing') {
+      if (!bathing && activeRoomRef.current === 'bano' && holdingLaundryRef.current) {
+        interior.player.rightArm.rotation.x = THREE.MathUtils.damp(interior.player.rightArm.rotation.x, -0.72, 7, delta);
+        interior.player.rightElbow.rotation.x = THREE.MathUtils.damp(interior.player.rightElbow.rotation.x, -0.9, 7, delta);
+      }
+
+      if (bathing) {
+        moveTargetRef.current = null;
+        if (bathing === 'tub') {
+          pGroup.position.set(-2.3, 0.52, -interior.bounds.maxZ + 0.78);
+          pGroup.rotation.set(0, Math.PI, 0);
+          setCharacterSeated(interior.player, true);
+          interior.player.leftArm.rotation.x = -0.7 + Math.sin(elapsed * 2.2) * 0.12;
+          interior.player.rightArm.rotation.x = -0.7 + Math.sin(elapsed * 2.2 + 0.7) * 0.12;
+        } else {
+          pGroup.position.set(2.9, 0, -interior.bounds.maxZ + 1.0);
+          pGroup.rotation.set(0, Math.PI, 0);
+          setCharacterSeated(interior.player, false);
+          interior.player.leftArm.rotation.x = -0.9 + Math.sin(elapsed * 2.8) * 0.28;
+          interior.player.rightArm.rotation.x = -0.9 + Math.sin(elapsed * 2.8 + 1.2) * 0.28;
+          interior.player.leftElbow.rotation.x = -0.45 + Math.sin(elapsed * 2.8 + 0.4) * 0.18;
+          interior.player.rightElbow.rotation.x = -0.45 + Math.sin(elapsed * 2.8 + 1.5) * 0.18;
+        }
+      } else if (posture !== 'standing') {
         moveTargetRef.current = null;
         if (posture === 'sitting') {
           pGroup.position.set(interior.sofaAnchor.x, 0.14, interior.sofaAnchor.z);
@@ -781,8 +874,50 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
         </div>
       )}
 
+      {showWindowView && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/60 p-4" onClick={() => setShowWindowView(false)}>
+          <section className="w-full max-w-xl overflow-hidden rounded-[28px] border border-white/30 bg-slate-900/90 text-white shadow-2xl backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="relative h-64 overflow-hidden bg-gradient-to-b from-sky-400 via-sky-200 to-emerald-700">
+              <div className="absolute inset-x-0 bottom-0 flex h-4/5 items-end justify-around">
+                {Array.from({length:9},(_,i)=><div key={i} className="relative w-[9%] rounded-t-md bg-slate-600/80" style={{height:`${35+(i*37)%60}%`}}><div className="absolute inset-2 grid grid-cols-2 gap-1 opacity-60">{Array.from({length:8},(_,j)=><i key={j} className="bg-amber-100/70"/>)}</div></div>)}
+              </div>
+              <div className="absolute bottom-0 h-8 w-full bg-emerald-900/60"/>
+              <span className="absolute left-4 top-4 rounded-full bg-slate-950/45 px-3 py-1 text-[10px] font-bold uppercase tracking-widest">Vista desde casa · Tailandia</span>
+            </div>
+            <div className="flex items-center justify-between p-4">
+              <div><b className="block text-sm">Exterior de tu hogar</b><span className="text-xs text-slate-300">Toca fuera para volver a la habitación.</span></div>
+              <button onClick={() => setShowWindowView(false)} className="rounded-full bg-white/10 px-4 py-2 text-xs font-bold">Volver</button>
+            </div>
+          </section>
+        </div>
+      )}
+      {bathAction && activeRoom === 'bano' && (
+        <div className="fixed bottom-24 left-1/2 z-40 w-[min(90vw,360px)] -translate-x-1/2 rounded-2xl border border-white/20 bg-slate-950/85 px-4 py-3 text-white shadow-xl backdrop-blur-xl">
+          <div className="flex items-center justify-between gap-3">
+            <div><span className="block text-[10px] font-bold uppercase tracking-widest text-cyan-200">Actividad en curso</span><b className="text-sm">{bathAction === 'shower' ? 'Ducha de lluvia' : 'Baño en tina'}</b><span className="block text-[10px] text-slate-300">El avatar está realizando la actividad.</span></div>
+            <button onClick={() => setBathAction(null)} className="shrink-0 rounded-full bg-cyan-600 px-4 py-2 text-xs font-bold">Terminar</button>
+          </div>
+        </div>
+      )}
+      {activeRoom === 'bano' && holdingLaundry && (
+        <div className="pointer-events-none fixed bottom-24 left-1/2 z-30 -translate-x-1/2 rounded-2xl border border-white/30 bg-slate-900/80 px-4 py-3 text-white shadow-xl backdrop-blur">
+          <div className="flex items-center gap-3"><span className="text-3xl">🖐️</span><span><b className="block text-xs">Ropa en la mano</b><small className="text-[10px] text-slate-200">Llévala al cesto y tócala para depositarla</small></span><span className="text-2xl">👕</span></div>
+        </div>
+      )}
+      {activeRoom === 'bano' && laundryCount > 0 && !holdingLaundry && (
+        <div className="fixed bottom-24 left-1/2 z-30 -translate-x-1/2 rounded-full bg-slate-900/75 px-3 py-1.5 text-[10px] font-semibold text-white backdrop-blur">Ropa depositada: {laundryCount}</div>
+      )}
+
       {/* Working YouTube Smart TV Modal */}
-      {tvOpen && <YouTubeTvModal title={`Smart TV · ${title}`} onClose={() => setTvOpen(false)} />}
+      {tvPowered && (
+        <YouTubeTvModal
+          title={`Smart TV · ${title}`}
+          open={tvOpen}
+          onClose={() => setTvOpen(false)}
+          onPowerOff={() => { setTvOpen(false); setTvPowered(false); }}
+          screenMode={activeRoom === 'sala'}
+        />
+      )}
     </div>
   );
 };

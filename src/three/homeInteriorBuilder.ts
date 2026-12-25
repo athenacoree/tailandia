@@ -89,6 +89,9 @@ export interface HomeInteriorHandles {
   tvHitMesh: THREE.Mesh | null;
   sofaHitMeshes: THREE.Object3D[];
   switchHitMeshes: THREE.Object3D[];
+  bathHitMeshes: THREE.Object3D[];
+  laundryHitMeshes: THREE.Object3D[];
+  windowHitMeshes: THREE.Object3D[];
   sofaAnchor: { x: number; z: number };
   artworkTargets: Map<string, THREE.Object3D>;
   doorTargets: DoorTarget[];
@@ -298,6 +301,9 @@ export function buildHomeInterior(
   const doorTargets: DoorTarget[] = [];
   const sofaHitMeshes: THREE.Object3D[] = [];
   const switchHitMeshes: THREE.Object3D[] = [];
+  const bathHitMeshes: THREE.Object3D[] = [];
+  const laundryHitMeshes: THREE.Object3D[] = [];
+  const windowHitMeshes: THREE.Object3D[] = [];
   const lampEmissiveMats: THREE.MeshStandardMaterial[] = [];
   const switchPaddles: THREE.Mesh[] = [];
   const switchLedMats: THREE.MeshBasicMaterial[] = [];
@@ -359,7 +365,57 @@ export function buildHomeInterior(
   const ceilingMat = makeMat('#FDFBF7', 0.95, 0.0);
 
   const wallT = 0.24;
-  const backWall = new THREE.Mesh(new THREE.BoxGeometry(roomW + wallT, wallH, wallT), accentMat);
+  const backWall = new THREE.Group();
+  // A real opening in the rear wall, framed with glass and a Thai city/sky panorama.
+  const windowW = Math.min(3.25, roomW * 0.36);
+  const windowH = 1.72;
+  const windowY = 2.02;
+  const sideW = (roomW + wallT - windowW) / 2;
+  const backZ = -roomD / 2 - wallT / 2;
+  const leftWallPanel = new THREE.Mesh(new THREE.BoxGeometry(sideW, wallH, wallT), accentMat);
+  leftWallPanel.position.set(-(windowW + sideW) / 2, wallH / 2, backZ);
+  const rightWallPanel = new THREE.Mesh(new THREE.BoxGeometry(sideW, wallH, wallT), accentMat);
+  rightWallPanel.position.set((windowW + sideW) / 2, wallH / 2, backZ);
+  const lowerWallPanel = new THREE.Mesh(new THREE.BoxGeometry(windowW, windowY - windowH / 2, wallT), accentMat);
+  lowerWallPanel.position.set(0, (windowY - windowH / 2) / 2, backZ);
+  const upperWallPanel = new THREE.Mesh(new THREE.BoxGeometry(windowW, wallH - windowY - windowH / 2, wallT), accentMat);
+  upperWallPanel.position.set(0, windowY + windowH / 2 + (wallH - windowY - windowH / 2) / 2, backZ);
+  backWall.add(leftWallPanel, rightWallPanel, lowerWallPanel, upperWallPanel);
+  const outsideCanvas = document.createElement('canvas');
+  outsideCanvas.width = 768; outsideCanvas.height = 432;
+  const outsideCtx = outsideCanvas.getContext('2d')!;
+  const sky = outsideCtx.createLinearGradient(0, 0, 0, 432);
+  sky.addColorStop(0, '#67B9E8'); sky.addColorStop(0.68, '#D5E9D8'); sky.addColorStop(1, '#7DAA76');
+  outsideCtx.fillStyle = sky; outsideCtx.fillRect(0, 0, 768, 432);
+  outsideCtx.fillStyle = '#F8D58A'; outsideCtx.beginPath(); outsideCtx.arc(625, 82, 38, 0, Math.PI * 2); outsideCtx.fill();
+  for (let i = 0; i < 11; i++) {
+    const x = i * 76 - 12; const h = 90 + ((i * 47) % 145);
+    outsideCtx.fillStyle = i % 3 === 0 ? '#6B8F9A' : '#A6B8B3';
+    outsideCtx.fillRect(x, 320 - h, 54, h);
+    outsideCtx.fillStyle = 'rgba(255,244,190,0.7)';
+    for (let wy = 0; wy < h - 18; wy += 24) for (let wx = 0; wx < 3; wx++) outsideCtx.fillRect(x + 9 + wx * 14, 330 - h + wy, 6, 9);
+  }
+  outsideCtx.fillStyle = '#3D8060'; outsideCtx.fillRect(0, 330, 768, 102);
+  const outsideTex = new THREE.CanvasTexture(outsideCanvas); outsideTex.colorSpace = THREE.SRGBColorSpace; textures.push(outsideTex);
+  const windowGlass = new THREE.Mesh(new THREE.PlaneGeometry(windowW - 0.18, windowH - 0.18), new THREE.MeshBasicMaterial({ map: outsideTex }));
+  windowGlass.position.set(0, windowY, -roomD / 2 - 0.005);
+  windowGlass.userData.interact = 'window';
+  windowHitMeshes.push(windowGlass);
+  const windowFrameMat = makeMat('#F8FAFC', 0.24, 0.42);
+  const frameTop = new THREE.Mesh(new THREE.BoxGeometry(windowW + 0.12, 0.1, 0.16), windowFrameMat);
+  const frameBottom = frameTop.clone(); frameBottom.position.y = -windowH / 2;
+  frameTop.position.set(0, windowY + windowH / 2, -roomD / 2 + 0.02);
+  frameBottom.position.set(0, windowY - windowH / 2, -roomD / 2 + 0.02);
+  const frameLeft = new THREE.Mesh(new THREE.BoxGeometry(0.1, windowH, 0.16), windowFrameMat);
+  const frameRight = frameLeft.clone();
+  frameLeft.position.set(-windowW / 2, windowY, -roomD / 2 + 0.02);
+  frameRight.position.set(windowW / 2, windowY, -roomD / 2 + 0.02);
+  const mullionV = new THREE.Mesh(new THREE.BoxGeometry(0.045, windowH, 0.18), windowFrameMat);
+  mullionV.position.set(0, windowY, -roomD / 2 + 0.025);
+  const mullionH = new THREE.Mesh(new THREE.BoxGeometry(windowW, 0.045, 0.18), windowFrameMat);
+  mullionH.position.set(0, windowY, -roomD / 2 + 0.025);
+  backWall.add(windowGlass, frameTop, frameBottom, frameLeft, frameRight, mullionV, mullionH);
+
   backWall.position.set(0, wallH / 2, -roomD / 2 - wallT / 2);
   const frontWall = new THREE.Mesh(new THREE.BoxGeometry(roomW + wallT, wallH, wallT), accentMat);
   frontWall.position.set(0, wallH / 2, roomD / 2 + wallT / 2);
@@ -1241,6 +1297,14 @@ export function buildHomeInterior(
     const stoneMat = makeMat('#F8FAFC', 0.2, 0.1);
     const chromeMat = makeMat('#E2E8F0', 0.14, 0.9);
 
+    // Interactive spa controls and clothing basket.
+    const addBathTarget = (mesh: THREE.Mesh, action: 'shower' | 'tub' | 'basket') => {
+      mesh.userData.bathAction = action;
+      if (action === 'basket') laundryHitMeshes.push(mesh);
+      else bathHitMeshes.push(mesh);
+      return mesh;
+    };
+
     // Freestanding soaking tub
     const tub = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.62, 0.96), stoneMat);
     tub.position.set(-2.3, 0.31, -roomD / 2 + 0.78);
@@ -1251,6 +1315,10 @@ export function buildHomeInterior(
     water.rotation.x = -Math.PI / 2;
     water.position.set(-2.3, 0.58, -roomD / 2 + 0.78);
     root.add(tub, water);
+    const tubRim = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.08, 1.02), chromeMat);
+    tubRim.position.set(-2.3, 0.61, -roomD / 2 + 0.78);
+    root.add(tubRim);
+    addBathTarget(tub, 'tub');
 
     // Walk-in rain shower with glass partition
     const tray = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.08, 1.75), makeMat('#CBD5E1', 0.4, 0.1));
@@ -1263,6 +1331,10 @@ export function buildHomeInterior(
     const showerHead = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.04, 14), chromeMat);
     showerHead.position.set(2.9, 2.38, -roomD / 2 + 0.72);
     root.add(tray, glass, showerHead);
+    const showerControl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.07, 16), chromeMat);
+    showerControl.position.set(1.94, 1.05, -roomD / 2 + 1.72);
+    root.add(showerControl);
+    addBathTarget(tray, 'shower');
 
     // Double vanity sink + backlit LED mirror
     const vanity = new THREE.Mesh(
@@ -1307,6 +1379,22 @@ export function buildHomeInterior(
     const towel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.58, 0.48), makeMat('#0B6E69', 0.92, 0.0));
     towel.position.set(-roomW / 2 + 0.17, 1.12, 1.6);
     root.add(washer, washerDrum, washerPanel, towelBar, towel);
+    const basketGroup = new THREE.Group();
+    const basketMat = makeMat('#B88958', 0.9, 0.02);
+    const basketBody = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 0.48, 12, 1, true), basketMat);
+    basketBody.position.y = 0.24;
+    const basketBase = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.06, 12), basketMat);
+    basketBase.position.y = 0.04;
+    basketGroup.add(basketBody, basketBase);
+    basketGroup.position.set(roomW / 2 - 1.55, 0, 2.55);
+    basketGroup.userData.bathAction = 'basket';
+    laundryHitMeshes.push(basketBody, basketBase);
+    root.add(basketGroup);
+    const foldedLaundry = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.3), makeMat('#0B6E69', 0.95, 0));
+    foldedLaundry.position.set(roomW / 2 - 1.55, 0.1, 1.9);
+    foldedLaundry.userData.bathAction = 'basket';
+    laundryHitMeshes.push(foldedLaundry);
+    root.add(foldedLaundry);
 
     // Modern porcelain toilet
     const wcBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 0.62), stoneMat);
@@ -1382,6 +1470,9 @@ export function buildHomeInterior(
     tvHitMesh,
     sofaHitMeshes,
     switchHitMeshes,
+    bathHitMeshes,
+    laundryHitMeshes,
+    windowHitMeshes,
     sofaAnchor,
     artworkTargets,
     doorTargets,

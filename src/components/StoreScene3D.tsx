@@ -23,10 +23,12 @@ import {
 interface StoreScene3DProps {
   appearance: CharacterAppearance;
   baht: number;
+  currentJobId: string | null;
   ownedAssetIds: string[];
   speedMode?: WalkSpeedMode;
   holdingPhone?: boolean;
   onBuyItem: (item: StoreCatalogItem) => void;
+  onCompleteWork: () => void;
   onGoHome: () => void;
   onExitToCity: () => void;
 }
@@ -39,10 +41,12 @@ const _mouse = new THREE.Vector2();
 export const StoreScene3D: React.FC<StoreScene3DProps> = ({
   appearance,
   baht,
+  currentJobId,
   ownedAssetIds,
   speedMode = 'fast',
   holdingPhone = false,
   onBuyItem,
+  onCompleteWork,
   onGoHome,
   onExitToCity,
 }) => {
@@ -63,6 +67,8 @@ export const StoreScene3D: React.FC<StoreScene3DProps> = ({
   const [selectedShelf, setSelectedShelf] = useState<StoreShelfId | null>(null);
   const [highlightCarId, setHighlightCarId] = useState<string | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
+  const [workOpen, setWorkOpen] = useState(false);
+  const [workTasks, setWorkTasks] = useState<string[]>([]);
 
   cameraModeRef.current = cameraMode;
   speedModeRef.current = speedMode;
@@ -216,6 +222,11 @@ export const StoreScene3D: React.FC<StoreScene3DProps> = ({
         const obj = hits[0].object;
         if (obj === store.doorExitMesh) {
           onGoHomeRef.current();
+          return;
+        }
+        if (obj.userData.workCounter) {
+          setWorkTasks([]);
+          setWorkOpen(true);
           return;
         }
         if (obj.userData.shelfId) {
@@ -538,6 +549,46 @@ export const StoreScene3D: React.FC<StoreScene3DProps> = ({
           })}
         </div>
       </div>
+
+      {workOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 p-3 sm:items-center" onClick={() => setWorkOpen(false)}>
+          <section className="anim-sheet w-full max-w-md rounded-[26px] bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#0B6E69]">Trabajo local · Bangkok</p>
+                <h3 className="mt-1 text-lg font-bold text-slate-900">Turno en la tienda</h3>
+                <p className="mt-1 text-xs text-slate-500">Completa las tareas del mostrador para cerrar tu turno y cobrar tu salario.</p>
+                {currentJobId !== 'shop_assistant' && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">Primero selecciona «Dependiente de tienda de barrio» en Carrera para trabajar aquí.</p>}
+              </div>
+              <button type="button" onClick={() => setWorkOpen(false)} className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">Cerrar</button>
+            </div>
+            <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full rounded-full bg-[#0B6E69] transition-all" style={{ width: `${(workTasks.length / 3) * 100}%` }} />
+            </div>
+            <p className="mt-2 text-right text-[11px] font-semibold text-slate-500">{workTasks.length}/3 tareas</p>
+            <div className="mt-3 grid gap-2">
+              {[
+                { id: 'order', label: 'Preparar un pedido', detail: 'Organiza una compra para un cliente.' },
+                { id: 'checkout', label: 'Cobrar en caja', detail: 'Registra el pago en el mostrador.' },
+                { id: 'stock', label: 'Reponer productos', detail: 'Ordena mercancía en los estantes.' },
+              ].map((task) => {
+                const done = workTasks.includes(task.id);
+                return (
+                  <button key={task.id} type="button" disabled={done} onClick={() => setWorkTasks((prev) => [...prev, task.id])}
+                    className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-left ${done ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-[#0B6E69]'}`}>
+                    <span><span className="block text-sm font-bold">{task.label}</span><span className="mt-0.5 block text-[11px] opacity-70">{task.detail}</span></span>
+                    <span className="text-sm font-bold">{done ? '✓' : '+'}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <button type="button" disabled={workTasks.length !== 3 || currentJobId !== 'shop_assistant'} onClick={() => { setWorkOpen(false); setWorkTasks([]); onCompleteWork(); }}
+              className="mt-4 w-full rounded-full bg-[#0B6E69] px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:bg-slate-300">
+              Completar turno y cobrar
+            </button>
+          </section>
+        </div>
+      )}
 
       {/* Sleek iOS Shelf & Dealership Catalog Sheet */}
       {activeShelfMeta && (

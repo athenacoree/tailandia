@@ -5,9 +5,9 @@ export type CameraMode = 'orbit' | 'first';
 export type WalkSpeedMode = 'calm' | 'fast' | 'run';
 
 export const WALK_SPEED_VALUES: Record<WalkSpeedMode, number> = {
-  calm: 1.75,
-  fast: 3.1,
-  run: 4.9,
+  calm: 2.35,
+  fast: 4.25,
+  run: 6.4,
 };
 
 interface SceneControlsHUDProps {
@@ -139,11 +139,11 @@ export const SceneControlsHUD: React.FC<SceneControlsHUDProps> = ({
             }}
             onPointerCancel={resetStick}
             aria-label="Joystick para caminar"
-            className="nav-pill-glass relative flex h-[74px] w-[74px] touch-none items-center justify-center rounded-full"
+            className="nav-pill-glass relative flex h-[58px] w-[58px] touch-none items-center justify-center rounded-full"
           >
-            <div className="pointer-events-none absolute inset-2 rounded-full border border-dashed border-slate-400/45" />
+            <div className="pointer-events-none absolute inset-1.5 rounded-full border border-dashed border-slate-400/45" />
             <div
-              className="pointer-events-none flex h-8 w-8 items-center justify-center rounded-full bg-[#0B6E69] text-white shadow-md"
+              className="pointer-events-none flex h-6 w-6 items-center justify-center rounded-full bg-[#0B6E69] text-white shadow-md"
               style={{
                 transform: `translate3d(${knob.x}px, ${knob.y}px, 0)`,
               }}

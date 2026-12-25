@@ -34,7 +34,8 @@ export type CityBuildingId =
   | 'police'
   | 'boutique'
   | 'park'
-  | 'bank';
+  | 'bank'
+  | 'restaurant';
 
 export type RegionId =
   | 'bangkok_riverside'
@@ -122,7 +123,8 @@ export interface CityBuildingMeta {
     | 'wardrobe'
     | 'social'
     | 'enter_park'
-    | 'bank';
+    | 'bank'
+    | 'enter_restaurant';
 }
 
 export type ParkSpotId =

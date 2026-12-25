@@ -513,6 +513,58 @@ function buildBuildingGroup(meta: CityBuildingMeta): THREE.Group {
     );
     beaconR.position.set(0.24, 2.54, 0.42);
     g.add(body, stripe, goldBand, roof, win, shield, beaconB, beaconR);
+  } else if (meta.id === 'restaurant') {
+    // Krua Siam: Thai shophouse restaurant with a visible open kitchen and dining terrace.
+    const terracotta = makeMat('#B85C38', 0.62, 0.08);
+    const darkWood = makeMat('#553626', 0.72, 0.06);
+    const cream = makeMat('#F4E8D2', 0.78, 0.02);
+    const glass = makeMat('#83B9C2', 0.18, 0.42, { transparent: true, opacity: 0.58 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.18, 3.25), darkWood);
+    base.position.y = 0.16;
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(4.0, 2.65, 0.16), cream);
+    backWall.position.set(0, 1.48, -1.48);
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.65, 3.0), cream);
+    leftWall.position.set(-1.95, 1.48, 0);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(4.35, 0.22, 3.55), terracotta);
+    roof.position.set(0, 2.88, -0.05);
+    const fascia = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.42, 0.16), darkWood);
+    fascia.position.set(0, 2.35, 1.62);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.25, 0.08), makeMat('#F4C56A', 0.42, 0.16, { emissive: '#8A4B16', emissiveIntensity: 0.3 }));
+    sign.position.set(0, 2.39, 1.72);
+    // Open counter and kitchen equipment
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.95, 0.62), darkWood);
+    counter.position.set(-0.95, 0.66, -0.62);
+    const worktop = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.12, 0.7), cream);
+    worktop.position.set(-0.95, 1.19, -0.62);
+    const wok = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.25, 0.2, 16), makeMat('#343B40', 0.3, 0.7));
+    wok.position.set(-1.1, 1.38, -0.72);
+    const stove = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.46, 0.58), makeMat('#59636A', 0.38, 0.52));
+    stove.position.set(-1.1, 0.9, -1.05);
+    g.add(base, backWall, leftWall, roof, fascia, sign, counter, worktop, wok, stove);
+    // Dining tables, stools and warm pendant lights
+    for (const [x,z] of [[0.8,0.55],[0.8,-0.72],[1.48,0.55]] as number[][]) {
+      const table = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.12, 0.72), darkWood);
+      table.position.set(x, 0.86, z);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.07,0.78,8), darkWood);
+      leg.position.set(x,0.45,z);
+      g.add(table,leg);
+      for (const sx of [-0.36,0.36]) {
+        const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.2,0.36,10), terracotta);
+        stool.position.set(x+sx,0.34,z+0.48);
+        g.add(stool);
+      }
+    }
+    const menuBoard = new THREE.Mesh(new THREE.BoxGeometry(0.72,0.92,0.08), darkWood);
+    menuBoard.position.set(1.55,1.62,-1.36);
+    g.add(menuBoard);
+    for (let i=0;i<3;i++) {
+      const pendant = new THREE.Mesh(new THREE.ConeGeometry(0.22,0.28,10), makeMat('#DDAA53',0.45,0.18,{emissive:'#A65A18',emissiveIntensity:0.2}));
+      pendant.position.set(-0.7+i*0.9,2.22,0.1);
+      g.add(pendant);
+    }
+    const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(1.15,1.35,0.06),glass);
+    frontGlass.position.set(1.3,1.1,1.57);
+    g.add(frontGlass);
   } else if (meta.id === 'park') {
     // Lush park portal inviting the player to tap & enter the independent 3D Park room
     const pond = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.08, 22), makeMat('#38B2C8', 0.12, 0.28));
