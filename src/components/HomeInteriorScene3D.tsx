@@ -79,6 +79,9 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   const [tvOpen, setTvOpen] = useState(false);
   const [activeArt, setActiveArt] = useState<InteriorArtworkMeta | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
+  const [bathAction, setBathAction] = useState<'shower' | 'tub' | null>(null);
+  const [laundryCount, setLaundryCount] = useState(0);
+  const [holdingLaundry, setHoldingLaundry] = useState(false);
 
   const lightsOnRef = useRef(lightsOn);
   const sofaPostureRef = useRef(sofaPosture);
@@ -243,6 +246,8 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
       ...Array.from(interior.artworkTargets.values()),
       ...interior.sofaHitMeshes,
       ...interior.switchHitMeshes,
+      ...interior.bathHitMeshes,
+      ...interior.laundryHitMeshes,
     ];
     if (interior.tvHitMesh) clickable.push(interior.tvHitMesh);
 
@@ -280,6 +285,22 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
         }
         if (obj.userData.interact === 'tv') {
           setTvOpen(true);
+          return;
+        }
+        if (obj.userData.bathAction === 'shower' || obj.userData.bathAction === 'tub') {
+          setBathAction(obj.userData.bathAction);
+          setShowSofaMenu(false);
+          moveTargetRef.current = null;
+          return;
+        }
+        if (obj.userData.bathAction === 'basket') {
+          setHoldingLaundry((held) => {
+            if (held) {
+              setLaundryCount((count) => count + 1);
+              return false;
+            }
+            return true;
+          });
           return;
         }
         if (obj.userData.doorTarget) {
@@ -779,6 +800,33 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {bathAction && activeRoom === 'bano' && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/55 p-4" onClick={() => setBathAction(null)}>
+          <section className="w-full max-w-sm rounded-[28px] border border-white/20 bg-slate-900/90 p-5 text-white shadow-2xl backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-200">Spa privado · Baño</span>
+              <button onClick={() => setBathAction(null)} className="rounded-full bg-white/10 px-3 py-1 text-xs">Terminar</button>
+            </div>
+            <div className="relative mb-4 flex h-32 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-b from-slate-700 via-cyan-900 to-slate-950">
+              <div className="absolute inset-0 opacity-50" style={{backgroundImage:'radial-gradient(circle at 20% 25%, #dff8ff 0 2px, transparent 3px), radial-gradient(circle at 65% 60%, #dff8ff 0 2px, transparent 3px)', backgroundSize:'36px 32px'}} />
+              <span className="relative text-5xl">{bathAction === 'shower' ? '🚿' : '🛁'}</span>
+              <span className="absolute bottom-3 text-[10px] font-semibold tracking-wide text-cyan-100">Vapor · Agua · Animación de baño</span>
+            </div>
+            <h3 className="text-lg font-bold">{bathAction === 'shower' ? 'Ducha de lluvia' : 'Baño en tina'}</h3>
+            <p className="mt-1 text-xs leading-relaxed text-slate-300">El avatar disfruta de un momento privado. La escena utiliza vapor y encuadres discretos para mantener su privacidad.</p>
+            <button onClick={() => setBathAction(null)} className="mt-4 w-full rounded-full bg-cyan-600 px-4 py-3 text-sm font-bold">Finalizar baño</button>
+          </section>
+        </div>
+      )}
+      {activeRoom === 'bano' && holdingLaundry && (
+        <div className="pointer-events-none fixed bottom-24 left-1/2 z-30 -translate-x-1/2 rounded-2xl border border-white/30 bg-slate-900/80 px-4 py-3 text-white shadow-xl backdrop-blur">
+          <div className="flex items-center gap-3"><span className="text-3xl">🖐️</span><span><b className="block text-xs">Ropa en la mano</b><small className="text-[10px] text-slate-200">Llévala al cesto y tócala para depositarla</small></span><span className="text-2xl">👕</span></div>
+        </div>
+      )}
+      {activeRoom === 'bano' && laundryCount > 0 && !holdingLaundry && (
+        <div className="fixed bottom-24 left-1/2 z-30 -translate-x-1/2 rounded-full bg-slate-900/75 px-3 py-1.5 text-[10px] font-semibold text-white backdrop-blur">Ropa depositada: {laundryCount}</div>
       )}
 
       {/* Working YouTube Smart TV Modal */}
