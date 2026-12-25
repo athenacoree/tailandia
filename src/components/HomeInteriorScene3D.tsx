@@ -43,6 +43,39 @@ const _fwd = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _mouse = new THREE.Vector2();
 
+// Maps the TV's local 16:9 rectangle to its four camera-projected corners.
+// A projective homography (not a clipped bounding box) keeps the iframe locked
+// to the physical screen, including foreshortening when viewed from the side.
+function tvProjectiveTransform(points: Array<{ x: number; y: number }>): string {
+  const width = 1000;
+  const height = 562.5;
+  const source = [[0, 0], [width, 0], [width, height], [0, height]];
+  const matrix: number[][] = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = source[i];
+    const { x: u, y: v } = points[i];
+    matrix.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u]);
+    matrix.push([0, 0, 0, x, y, 1, -v * x, -v * y, v]);
+  }
+  for (let col = 0; col < 8; col++) {
+    let pivot = col;
+    for (let row = col + 1; row < 8; row++) {
+      if (Math.abs(matrix[row][col]) > Math.abs(matrix[pivot][col])) pivot = row;
+    }
+    [matrix[col], matrix[pivot]] = [matrix[pivot], matrix[col]];
+    const divisor = matrix[col][col];
+    if (Math.abs(divisor) < 1e-9) return 'none';
+    for (let j = col; j <= 8; j++) matrix[col][j] /= divisor;
+    for (let row = 0; row < 8; row++) {
+      if (row === col) continue;
+      const factor = matrix[row][col];
+      for (let j = col; j <= 8; j++) matrix[row][j] -= factor * matrix[col][j];
+    }
+  }
+  const [h11, h12, h13, h21, h22, h23, h31, h32] = matrix.map(row => row[8]);
+  return `matrix3d(${h11},${h21},0,${h31},${h12},${h22},0,${h32},0,0,1,0,${h13},${h23},0,1)`;
+}
+
 export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   kind,
   title,
@@ -79,8 +112,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   const [tvOpen, setTvOpen] = useState(false);
   const [tvPowered, setTvPowered] = useState(false);
   const tvPoweredRef = useRef(false);
-  const [tvScreenStyle, setTvScreenStyle] = useState<React.CSSProperties>({ display: 'none' });
-  const tvScreenStyleRef = useRef(true);
+  const tvOverlayRef = useRef<HTMLDivElement | null>(null);
   tvPoweredRef.current = tvPowered;
   const [activeArt, setActiveArt] = useState<InteriorArtworkMeta | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
@@ -407,7 +439,6 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
     let alive = true;
     let lastTime = performance.now();
     let elapsed = 0;
-    let lastTvProjection = 0;
 
     function afterDraw(cb: () => void) {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -622,8 +653,10 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
         controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.55, 2.5);
       }
 
-      if (tvPoweredRef.current && activeRoomRef.current === 'sala' && now - lastTvProjection > 80) {
-        lastTvProjection = now;
+      const tvOverlay = tvOverlayRef.current;
+      if (tvOverlay && tvPoweredRef.current && activeRoomRef.current === 'sala') {
+        // Project every rendered frame so camera damping, walking and touch input
+        // cannot leave the video lagging behind the 3D television.
         const screenWidth = kind === 'condo' ? 3.12 : 2.74;
         const screenHeight = kind === 'condo' ? 1.72 : 1.52;
         const screenZ = -interior.bounds.maxZ + 0.21;
@@ -635,25 +668,24 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
           new THREE.Vector3(-screenWidth / 2, 1.92 - screenHeight / 2, screenZ),
         ];
         const rect = container!.getBoundingClientRect();
+        const rootRect = container!.parentElement!.getBoundingClientRect();
         const points = corners.map(point => {
           point.project(camera);
-          return { x: (point.x * 0.5 + 0.5) * rect.width, y: (-point.y * 0.5 + 0.5) * rect.height, z: point.z };
+          return {
+            x: (point.x * 0.5 + 0.5) * rect.width + rect.left - rootRect.left,
+            y: (-point.y * 0.5 + 0.5) * rect.height + rect.top - rootRect.top,
+            z: point.z,
+          };
         });
-        if (points.every(p => p.z > -1 && p.z < 1)) {
-          const left = Math.min(...points.map(p => p.x));
-          const top = Math.min(...points.map(p => p.y));
-          const right = Math.max(...points.map(p => p.x));
-          const bottom = Math.max(...points.map(p => p.y));
-          const polygon = points.map(p => `${((p.x-left)/Math.max(1,right-left))*100}% ${((p.y-top)/Math.max(1,bottom-top))*100}%`).join(', ');
-          tvScreenStyleRef.current = true;
-          setTvScreenStyle({ display: 'block', left, top, width: Math.max(1,right-left), height: Math.max(1,bottom-top), clipPath: `polygon(${polygon})` });
-        } else {
-          tvScreenStyleRef.current = false;
-          setTvScreenStyle({ display: 'none' });
+        const visible = points.every(p => p.z > -1 && p.z < 1) &&
+          points.some(p => p.x >= 0 && p.y >= 0) &&
+          points.some(p => p.x <= rootRect.width && p.y <= rootRect.height);
+        tvOverlay.style.display = visible ? 'block' : 'none';
+        if (visible) {
+          tvOverlay.style.transform = tvProjectiveTransform(points);
         }
-      } else if ((!tvPoweredRef.current || activeRoomRef.current !== 'sala') && tvScreenStyleRef.current) {
-        tvScreenStyleRef.current = false;
-        setTvScreenStyle({ display: 'none' });
+      } else if (tvOverlay) {
+        tvOverlay.style.display = 'none';
       }
       renderer.render(scene, camera);
       if (isSoftwareGl) afterDraw(tick);
@@ -947,14 +979,14 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
       )}
 
       {/* Working YouTube Smart TV Modal */}
-      {tvPowered && (
+      {tvPowered && activeRoom === 'sala' && (
         <YouTubeTvModal
           title={`Smart TV · ${title}`}
           open={tvOpen}
           onClose={() => setTvOpen(false)}
           onPowerOff={() => { setTvOpen(false); setTvPowered(false); }}
-          screenMode={activeRoom === 'sala'}
-          screenStyle={tvScreenStyle}
+          screenMode
+          screenElementRef={tvOverlayRef}
         />
       )}
     </div>
