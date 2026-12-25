@@ -1,0 +1,206 @@
+import React, { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CharacterAppearance } from '../types/game';
+
+interface RestaurantScene3DProps {
+  currentJobId: string | null;
+  appearance: CharacterAppearance;
+  onCompleteWork: () => void;
+  onExitToCity: () => void;
+}
+
+const TASKS = [
+  { id: 'orders', label: 'Revisar comandas', hint: 'Mostrador de pedidos', position: [-1.05, 0.95, -0.55] as [number,number,number] },
+  { id: 'cook', label: 'Preparar Pad Thai en el wok', hint: 'Estación de cocina', position: [-1.1, 1.48, -1.0] as [number,number,number] },
+  { id: 'serve', label: 'Servir platos a los clientes', hint: 'Mesa de comedor', position: [0.8, 1.0, 0.55] as [number,number,number] },
+  { id: 'clean', label: 'Limpiar mesas y barra', hint: 'Zona de limpieza', position: [1.45, 0.95, -0.72] as [number,number,number] },
+];
+
+export default function RestaurantScene3D({ currentJobId, appearance, onCompleteWork, onExitToCity }: RestaurantScene3DProps) {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const [done, setDone] = useState<string[]>([]);
+  const [notice, setNotice] = useState('Explora Krua Siam y acércate a las estaciones para interactuar.');
+  const [paid, setPaid] = useState(false);
+  const activeJob = currentJobId === 'street_cook' || currentJobId === 'chef_signature';
+  const doneRef = useRef(done);
+  doneRef.current = done;
+  const paidRef = useRef(paid);
+  paidRef.current = paid;
+
+  useEffect(() => {
+    const host = mountRef.current;
+    if (!host) return;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+    } catch {
+      setNotice('No se pudo iniciar la escena 3D en este dispositivo.');
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(host.clientWidth, host.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    host.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#E9D8BD');
+    scene.fog = new THREE.Fog('#E9D8BD', 13, 28);
+    const camera = new THREE.PerspectiveCamera(48, host.clientWidth / Math.max(1,host.clientHeight), 0.1, 80);
+    camera.position.set(5.6, 6.2, 8.2);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 1, 0);
+    controls.enableDamping = true;
+    controls.maxPolarAngle = Math.PI / 2.03;
+    controls.minDistance = 4.2;
+    controls.maxDistance = 13;
+    controls.update();
+
+    scene.add(new THREE.HemisphereLight('#FFF4DF', '#79523C', 2.0));
+    const sun = new THREE.DirectionalLight('#FFF1D5', 2.3);
+    sun.position.set(-4, 9, 6);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024,1024);
+    scene.add(sun);
+
+    const mat = (color: string, roughness=0.78, metalness=0.02) => new THREE.MeshStandardMaterial({color,roughness,metalness});
+    const wood = mat('#65412D'), dark = mat('#38291F'), cream = mat('#F4E8D4'), terracotta = mat('#B85C38'), tile = mat('#C8A987');
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(8,0.18,7),tile);
+    floor.position.y=-0.1; floor.receiveShadow=true; scene.add(floor);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(8,3.2,0.18),cream); back.position.set(0,1.5,-3.45); scene.add(back);
+    const left = new THREE.Mesh(new THREE.BoxGeometry(0.18,3.2,6.8),cream); left.position.set(-3.95,1.5,0); scene.add(left);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(8.2,0.22,7.2),terracotta); roof.position.set(0,3.18,-0.05); scene.add(roof);
+    const beams = new THREE.Group();
+    for(let i=0;i<5;i++){const beam=new THREE.Mesh(new THREE.BoxGeometry(0.12,2.9,0.12),wood);beam.position.set(-3.2+i*1.6,1.48,3.1);beams.add(beam);}
+    scene.add(beams);
+
+    // Open Thai kitchen and serving counter
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(2.4,0.92,0.72),wood); counter.position.set(-1.65,0.48,-1.65); counter.castShadow=true; scene.add(counter);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(2.5,0.12,0.8),cream); top.position.set(-1.65,1.0,-1.65); scene.add(top);
+    const stove = new THREE.Mesh(new THREE.BoxGeometry(0.85,0.48,0.72),dark); stove.position.set(-2.15,1.28,-2.35); scene.add(stove);
+    const wok = new THREE.Mesh(new THREE.CylinderGeometry(0.38,0.28,0.22,20),mat('#30383B',0.28,0.7)); wok.position.set(-2.15,1.62,-2.35); scene.add(wok);
+    const flame = new THREE.Mesh(new THREE.TorusGeometry(0.29,0.055,8,18),mat('#E58B35',0.4,0.1)); flame.position.set(-2.15,1.43,-2.35); flame.rotation.x=Math.PI/2; scene.add(flame);
+
+    // Dining furniture and recognizable food props
+    const clickable: THREE.Object3D[]=[];
+    const stationMats=[mat('#D9A34A'),mat('#D65B35'),mat('#4D9B77'),mat('#6B8FB7')];
+    for(const [x,z] of [[0.65,0.85],[2.25,0.65],[0.85,-1.0]] as number[][]){
+      const table=new THREE.Mesh(new THREE.BoxGeometry(1.12,0.13,0.82),wood);table.position.set(x,0.92,z);table.castShadow=true;scene.add(table);
+      const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,0.82,8),dark);leg.position.set(x,0.48,z);scene.add(leg);
+      for(const sx of [-0.43,0.43]){const stool=new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.22,0.38,10),terracotta);stool.position.set(x+sx,0.25,z+0.55);scene.add(stool);}
+      const plate=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,0.035,20),cream);plate.position.set(x,1.02,z);scene.add(plate);
+      const food=new THREE.Mesh(new THREE.SphereGeometry(0.15,12,10),stationMats[Math.floor(Math.random()*stationMats.length)]);food.scale.set(1.3,0.35,1);food.position.set(x,1.1,z);scene.add(food);
+    }
+
+    // Warm lanterns and Thai menu sign
+    for(let i=0;i<3;i++){const lamp=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,10),new THREE.MeshStandardMaterial({color:'#F5C56B',emissive:'#B66A1B',emissiveIntensity:0.65}));lamp.position.set(-1.8+i*1.8,2.55,0.2);scene.add(lamp);}
+    const menu=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.0,0.12),dark);menu.position.set(3.25,1.65,-3.25);scene.add(menu);
+    const menuLines=new THREE.Group();for(let i=0;i<4;i++){const line=new THREE.Mesh(new THREE.BoxGeometry(0.68,0.045,0.035),mat(i===0?'#E9B85D':'#EADCC5'));line.position.set(3.25,1.95-i*0.2,-3.17);menuLines.add(line);}scene.add(menuLines);
+
+    // Decorative customers as simple low-poly seated figures
+    for(const [x,z,shirt] of [[0.7,0.8,'#477B91'],[2.3,0.6,'#9B6B42']] as [number,number,string][]){
+      const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.22,0.48,4,8),mat(shirt));body.position.set(x,1.35,z-0.62);scene.add(body);
+      const head=new THREE.Mesh(new THREE.SphereGeometry(0.19,12,10),mat('#C88D67'));head.position.set(x,1.72,z-0.62);scene.add(head);
+    }
+
+    // Stations are visible, colored markers attached to the physical work areas.
+    TASKS.forEach((task,index)=>{
+      const marker=new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.24,0.08,18),stationMats[index]);
+      marker.position.set(task.position[0],task.position[1]+0.16,task.position[2]);
+      marker.userData.taskId=task.id;
+      marker.userData.taskLabel=task.label;
+      marker.userData.taskHint=task.hint;
+      marker.userData.taskIndex=index;
+      scene.add(marker); clickable.push(marker);
+    });
+
+    // Exit doorway marker
+    const door=new THREE.Mesh(new THREE.BoxGeometry(0.95,2.15,0.12),wood);
+    door.position.set(3.35,1.05,3.35); door.userData.exitRestaurant=true; scene.add(door); clickable.push(door);
+    const doorGlow=new THREE.Mesh(new THREE.BoxGeometry(1.1,0.12,0.16),mat('#E8B85D'));doorGlow.position.set(3.35,2.2,3.35);scene.add(doorGlow);
+
+    // Player avatar proxy with appearance colors
+    const player=new THREE.Group();
+    const shirt=new THREE.Mesh(new THREE.CapsuleGeometry(0.25,0.62,5,10),mat(appearance.gender==='female'?'#A64F65':'#315D73'));
+    shirt.position.y=0.86; player.add(shirt);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(0.22,14,12),mat(appearance.skinColor||'#C88D67'));head.position.y=1.48;player.add(head);
+    const hair=new THREE.Mesh(new THREE.SphereGeometry(0.225,14,10),mat(appearance.hairColor||'#30251F'));hair.scale.y=0.55;hair.position.y=1.61;player.add(hair);
+    player.position.set(0,0,2.2); scene.add(player);
+
+    const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
+    let target:THREE.Vector3|null=null;
+    const onPointer=(event:PointerEvent)=>{
+      const rect=renderer.domElement.getBoundingClientRect();
+      pointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
+      raycaster.setFromCamera(pointer,camera);
+      const hits=raycaster.intersectObjects(clickable,false);
+      if(hits.length){
+        const obj=hits[0].object;
+        if(obj.userData.exitRestaurant){onExitToCity();return;}
+        const id=String(obj.userData.taskId);
+        if(!activeJob){setNotice('Para trabajar aquí, selecciona primero Cocinero de wok nocturno o Chef de cocina contemporánea en Carrera.');return;}
+        if(doneRef.current.includes(id)){setNotice('Esta tarea ya está completada. Busca otra estación.');return;}
+        setDone(current=>[...current,id]);
+        setNotice('Tarea completada: '+String(obj.userData.taskLabel)+'.');
+        obj.scale.set(1.18,1.18,1.18);
+        return;
+      }
+      const floorHit=raycaster.intersectObject(floor,false)[0];
+      if(floorHit){target=floorHit.point.clone();target.y=0;target.x=THREE.MathUtils.clamp(target.x,-3.4,3.4);target.z=THREE.MathUtils.clamp(target.z,-2.8,2.8);}
+    };
+    renderer.domElement.addEventListener('pointerdown',onPointer);
+    const keys:Record<string,boolean>={};
+    const down=(e:KeyboardEvent)=>{keys[e.code]=true;};
+    const up=(e:KeyboardEvent)=>{keys[e.code]=false;};
+    window.addEventListener('keydown',down);window.addEventListener('keyup',up);
+    let raf=0,alive=true,last=performance.now();
+    const animate=()=>{
+      if(!alive)return;
+      const now=performance.now(),dt=Math.min(0.05,(now-last)/1000);last=now;
+      const dx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+      const dz=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
+      if(dx||dz){target=null;player.position.x=THREE.MathUtils.clamp(player.position.x+dx*dt*3.0,-3.4,3.4);player.position.z=THREE.MathUtils.clamp(player.position.z+dz*dt*3.0,-2.8,2.8);}
+      else if(target){const delta=target.clone().sub(player.position);delta.y=0;if(delta.length()>0.12){delta.normalize();player.position.addScaledVector(delta,dt*2.7);}else target=null;}
+      controls.update();renderer.render(scene,camera);raf=requestAnimationFrame(animate);
+    };
+    animate();
+    const resize=()=>{if(!host)return;camera.aspect=host.clientWidth/Math.max(1,host.clientHeight);camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight);};
+    window.addEventListener('resize',resize);
+    return ()=>{
+      alive=false;cancelAnimationFrame(raf);window.removeEventListener('resize',resize);
+      window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);
+      renderer.domElement.removeEventListener('pointerdown',onPointer);
+      controls.dispose();scene.traverse(obj=>{if(obj instanceof THREE.Mesh){obj.geometry.dispose();const materials=Array.isArray(obj.material)?obj.material:[obj.material];materials.forEach(m=>m.dispose());}});
+      renderer.dispose();if(renderer.domElement.parentNode===host)host.removeChild(renderer.domElement);
+    };
+  },[appearance,activeJob,onExitToCity]);
+
+  const allDone=done.length===TASKS.length;
+  const claim=()=>{if(!allDone||paid)return;onCompleteWork();setPaid(true);setNotice('Turno completado. El salario se ha enviado al sistema económico del juego.');};
+
+  return <div className="relative h-full min-h-[360px] w-full overflow-hidden bg-[#E9D8BD]">
+    <div ref={mountRef} className="absolute inset-0" />
+    <div className="pointer-events-none absolute left-3 top-3 max-w-[min(78%,340px)] rounded-2xl bg-[#2E241D]/90 px-3 py-2.5 text-white shadow-lg">
+      <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-300">Bangkok · Krua Siam</div>
+      <div className="text-sm font-bold">Restaurante tailandés 3D</div>
+      <div className="mt-1 text-[11px] text-white/75">{activeJob?'Turno de cocina · '+done.length+'/4 estaciones':'Visita libre · explora el restaurante'}</div>
+    </div>
+    <div className="absolute bottom-3 left-3 right-3 flex flex-col gap-2 sm:left-auto sm:w-[330px]">
+      <div className="rounded-2xl bg-white/95 p-3 shadow-xl ring-1 ring-black/10">
+        <div className="mb-2 flex items-center justify-between"><span className="text-xs font-bold text-slate-800">Estaciones del turno</span><span className="text-[10px] font-semibold text-slate-500">{done.length}/4</span></div>
+        <div className="grid grid-cols-2 gap-1.5">
+          {TASKS.map(task=><div key={task.id} className={'rounded-lg px-2 py-1.5 text-[10px] '+(done.includes(task.id)?'bg-emerald-100 text-emerald-800':'bg-slate-100 text-slate-600')}>{done.includes(task.id)?'✓ ':'○ '}{task.label}</div>)}
+        </div>
+        {activeJob&&<button onClick={claim} disabled={!allDone||paid} className="mt-2 min-h-10 w-full rounded-xl bg-[#A34F2D] px-3 text-xs font-bold text-white disabled:bg-slate-300">{paid?'Turno cobrado':allDone?'Completar turno y cobrar salario':'Completa las cuatro estaciones'}</button>}
+      </div>
+      <div className="flex items-center justify-between gap-2 rounded-xl bg-[#2E241D]/90 px-3 py-2 text-[11px] text-white">
+        <span className="min-w-0 flex-1">{notice}</span>
+        <button onClick={onExitToCity} className="shrink-0 rounded-lg bg-white px-3 py-2 font-bold text-[#51301F]">Salir a la ciudad</button>
+      </div>
+    </div>
+    <div className="pointer-events-none absolute right-3 top-3 rounded-xl bg-white/85 px-2.5 py-2 text-[10px] font-semibold text-slate-700">Toca el suelo para caminar · WASD / flechas</div>
+  </div>;
+}
