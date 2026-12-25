@@ -27,9 +27,10 @@ interface YouTubeTvModalProps {
   open: boolean;
   onClose: () => void;
   onPowerOff?: () => void;
+  screenMode?: boolean;
 }
 
-export const YouTubeTvModal: React.FC<YouTubeTvModalProps> = ({ title, open, onClose, onPowerOff }) => {
+export const YouTubeTvModal: React.FC<YouTubeTvModalProps> = ({ title, open, onClose, onPowerOff, screenMode = false }) => {
   const [selected, setSelected] = useState<YouTubeChannelItem>(YOUTUBE_PLAYLIST[0]);
   const [customInput, setCustomInput] = useState('');
   const [activeVideoId, setActiveVideoId] = useState<string>(YOUTUBE_PLAYLIST[0].videoId);
@@ -46,10 +47,12 @@ export const YouTubeTvModal: React.FC<YouTubeTvModalProps> = ({ title, open, onC
   return (
     <>
       {/* This single iframe remains mounted while the channel selector opens and closes. */}
-      <div className="fixed bottom-5 right-4 z-40 w-56 overflow-hidden rounded-2xl border border-white/20 bg-slate-950 text-white shadow-2xl">
-        <div className="flex items-center justify-between px-3 py-2">
-          <span className="text-[10px] font-bold">TV encendida · {selected.title}</span>
-          <button type="button" onClick={onPowerOff} className="rounded-full bg-white/10 px-2 py-1 text-[9px]">Apagar</button>
+      <div className={screenMode
+        ? "fixed left-1/2 top-[24%] z-30 w-[min(44vw,460px)] -translate-x-1/2 overflow-hidden rounded-[4px] border-[5px] border-slate-950 bg-black text-white shadow-[0_12px_40px_rgba(0,0,0,0.65)] sm:top-[22%]"
+        : "fixed bottom-5 right-4 z-40 w-56 overflow-hidden rounded-2xl border border-white/20 bg-slate-950 text-white shadow-2xl"}>
+        <div className={screenMode ? "absolute right-1 top-1 z-10 flex items-center gap-1 opacity-90" : "flex items-center justify-between px-3 py-2"}>
+          <span className={screenMode ? "sr-only" : "text-[10px] font-bold"}>TV encendida · {selected.title}</span>
+          <button type="button" onClick={onPowerOff} className="rounded-full bg-black/70 px-2 py-1 text-[9px]">Apagar</button>
         </div>
         <div className="aspect-video bg-black">
           <iframe
@@ -57,10 +60,10 @@ export const YouTubeTvModal: React.FC<YouTubeTvModalProps> = ({ title, open, onC
             title={selected.title}
             allow="accelerometer; autoplay; encrypted-media; picture-in-picture"
             allowFullScreen
-            className="h-full w-full border-0"
+            className="aspect-video h-full w-full border-0"
           />
         </div>
-        <button type="button" onClick={onClose} className="w-full bg-white/10 px-3 py-2 text-[10px] font-semibold">Cambiar vídeo</button>
+        {!screenMode && <button type="button" onClick={onClose} className="w-full bg-white/10 px-3 py-2 text-[10px] font-semibold">Cambiar vídeo</button>}
       </div>
 
       {open && (
