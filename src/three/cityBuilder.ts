@@ -873,7 +873,7 @@ export function buildMiniCity(initialAppearance: CharacterAppearance): CityHandl
         new THREE.Vector3(1.4, 0, 14.8),
         new THREE.Vector3(-7.6, 0, 14.8),
       ],
-      speed: 1.15,
+      speed: 2.45,
     },
     {
       char: buildCompositeCharacter(
@@ -893,7 +893,7 @@ export function buildMiniCity(initialAppearance: CharacterAppearance): CityHandl
         new THREE.Vector3(7.6, 0, -6.8),
         new THREE.Vector3(7.6, 0, 9.2),
       ],
-      speed: 1.02,
+      speed: 0.85,
     },
     {
       char: buildPoliceOfficer(0.98, 'royal'),
@@ -903,7 +903,7 @@ export function buildMiniCity(initialAppearance: CharacterAppearance): CityHandl
         new THREE.Vector3(7.6, 0, 2.2),
         new THREE.Vector3(7.6, 0, 14.8),
       ],
-      speed: 1.12,
+      speed: 1.65,
     },
     {
       char: buildPoliceOfficer(0.98, 'tourist'),
@@ -913,7 +913,7 @@ export function buildMiniCity(initialAppearance: CharacterAppearance): CityHandl
         new THREE.Vector3(1.4, 0, -6.8),
         new THREE.Vector3(1.4, 0, 2.2),
       ],
-      speed: 1.08,
+      speed: 1.25,
     },
   ];
   const npcs = npcConfigs.map((cfg) => {

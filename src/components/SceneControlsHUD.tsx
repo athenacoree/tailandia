@@ -1,20 +1,36 @@
 import React, { useRef, useState } from 'react';
-import { ArrowDownCircle, Eye, Footprints, Orbit } from 'lucide-react';
+import { ArrowDownCircle, Eye, Footprints, Gauge, Orbit } from 'lucide-react';
 
 export type CameraMode = 'orbit' | 'first';
+export type WalkSpeedMode = 'calm' | 'fast' | 'run';
+
+export const WALK_SPEED_VALUES: Record<WalkSpeedMode, number> = {
+  calm: 1.75,
+  fast: 3.1,
+  run: 4.9,
+};
 
 interface SceneControlsHUDProps {
   cameraMode: CameraMode;
   onToggleCameraMode: () => void;
   onJoystickMove: (x: number, y: number) => void;
+  speedMode: WalkSpeedMode;
+  onChangeSpeedMode: (mode: WalkSpeedMode) => void;
   ridingLabel?: string | null;
   onExitRide?: () => void;
   showHint?: boolean;
 }
 
+const SPEED_OPTIONS: { id: WalkSpeedMode; label: string }[] = [
+  { id: 'calm', label: 'Calmado' },
+  { id: 'fast', label: 'Rápido' },
+  { id: 'run', label: 'Correr' },
+];
+
 /**
  * Compact WebGL-safe overlay (zero backdrop-filter!) providing:
  * - Toggle between panoramic/3rd-person orbit view and eye-level 1st-person view
+ * - Walk speed selector: Calmado / Rápido / Correr
  * - Touch/pointer virtual joystick STRICTLY ONLY visible when in 1st-person view
  * - Riding banner with quick Dismount / Bajar button when seated on a ride or skateboard
  */
@@ -22,6 +38,8 @@ export const SceneControlsHUD: React.FC<SceneControlsHUDProps> = ({
   cameraMode,
   onToggleCameraMode,
   onJoystickMove,
+  speedMode,
+  onChangeSpeedMode,
   ridingLabel,
   onExitRide,
   showHint = true,
@@ -56,7 +74,7 @@ export const SceneControlsHUD: React.FC<SceneControlsHUDProps> = ({
 
   return (
     <>
-      {/* Top-right compact camera mode switcher (1ª vista ↔ 3ª vista) */}
+      {/* Top-right compact camera mode switcher (1ª vista ↔ 3ª vista) + Speed control */}
       <div className="fixed top-16 right-4 z-20 flex flex-col items-end gap-2">
         <button
           type="button"
@@ -85,9 +103,43 @@ export const SceneControlsHUD: React.FC<SceneControlsHUDProps> = ({
           )}
         </button>
 
+        {/* Speed Selector (Calmado / Rápido / Correr) */}
+        {!ridingLabel && (
+          <div
+            className="nav-pill-glass flex items-center gap-0.5 rounded-full p-1"
+            role="group"
+            aria-label="Velocidad del personaje"
+          >
+            <span className="flex h-6 w-6 items-center justify-center text-[#0B6E69]">
+              <Gauge className="h-3.5 w-3.5" />
+            </span>
+            {SPEED_OPTIONS.map((opt) => {
+              const active = speedMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onChangeSpeedMode(opt.id)}
+                  className={`tap-spring rounded-full px-2.5 py-1 text-[10px] font-bold transition-colors whitespace-nowrap ${
+                    active
+                      ? opt.id === 'run'
+                        ? 'bg-[#C65341] text-white'
+                        : opt.id === 'fast'
+                          ? 'bg-[#C88A1E] text-white'
+                          : 'bg-[#0B6E69] text-white'
+                      : 'text-slate-700 hover:bg-white/80'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {showHint && !ridingLabel && cameraMode === 'first' && (
           <div className="nav-pill-glass hidden rounded-full px-3 py-1 text-[10.5px] font-medium text-slate-700 sm:block">
-            WASD / flechas · Arrastra para mirar
+            Toca el suelo para caminar · Arrastra para mirar
           </div>
         )}
       </div>
@@ -148,3 +200,4 @@ export const SceneControlsHUD: React.FC<SceneControlsHUDProps> = ({
     </>
   );
 };
+

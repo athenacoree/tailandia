@@ -6,11 +6,21 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { PARK_SPOTS } from '../data/parkMeta';
 import { formatBaht } from '../hooks/useGameStore';
 import { buildParkScene, ParkHandles } from '../three/parkBuilder';
-import { animateCharacterIdle, animateCharacterWalk } from '../three/characterBuilder';
-import { resolveCollisions } from '../three/collision';
+import {
+  animateCharacterIdle,
+  animateCharacterWalk,
+  animatePlayerMarker,
+  attachPlayerMarker,
+} from '../three/characterBuilder';
+import { clampCameraOutsideColliders, resolveCollisions } from '../three/collision';
 import { buildSkyRig, LightingMood, updateSkyRig } from '../three/worldAtmosphere';
 import { CharacterAppearance, ParkSpotId, ParkSpotMeta } from '../types/game';
-import { CameraMode, SceneControlsHUD } from './SceneControlsHUD';
+import {
+  CameraMode,
+  SceneControlsHUD,
+  WALK_SPEED_VALUES,
+  WalkSpeedMode,
+} from './SceneControlsHUD';
 
 interface ParkScene3DProps {
   appearance: CharacterAppearance;
@@ -52,17 +62,20 @@ export const ParkScene3D: React.FC<ParkScene3DProps> = ({
   const policeTimerRef = useRef(0);
   const policeSpawnRef = useRef(new THREE.Vector3(0, 0, 14.5));
   const cameraModeRef = useRef<CameraMode>('orbit');
+  const speedModeRef = useRef<WalkSpeedMode>('fast');
   const skatingRef = useRef(false);
   const joystickRef = useRef({ x: 0, y: 0 });
   const keysRef = useRef<Record<string, boolean>>({});
   const fpYawRef = useRef(0);
-  const fpPitchRef = useRef(0.03);
+  const fpPitchRef = useRef(0.0);
+  const prevIsFPRef = useRef(false);
   const moveTargetRef = useRef<THREE.Vector3 | null>(null);
   const pendingSpotRef = useRef<ParkSpotMeta | null>(null);
   const rippleLifeRef = useRef(0);
   const labelElsRef = useRef<Map<ParkSpotId, HTMLButtonElement>>(new Map());
 
   const [cameraMode, setCameraMode] = useState<CameraMode>('orbit');
+  const [speedMode, setSpeedMode] = useState<WalkSpeedMode>('fast');
   const [skating, setSkating] = useState(false);
   const [selectedSpot, setSelectedSpot] = useState<ParkSpotMeta | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
@@ -71,6 +84,7 @@ export const ParkScene3D: React.FC<ParkScene3DProps> = ({
   onExitRef.current = onExitPark;
   onEnterFairRef.current = onEnterFairground;
   cameraModeRef.current = cameraMode;
+  speedModeRef.current = speedMode;
   skatingRef.current = skating;
   holdingPhoneRef.current = holdingPhone;
 
@@ -216,6 +230,7 @@ export const ParkScene3D: React.FC<ParkScene3DProps> = ({
     scene.add(rim);
 
     const park = buildParkScene(appearance);
+    attachPlayerMarker(park.player);
     handlesRef.current = park;
     scene.add(park.root);
 
@@ -285,24 +300,27 @@ export const ParkScene3D: React.FC<ParkScene3DProps> = ({
         }
       }
 
-      if (cameraModeRef.current === 'orbit') {
-        const groundHits = raycaster.intersectObject(park.groundMesh, false);
-        if (groundHits.length > 0) {
-          const pt = groundHits[0].point;
-          const cx = THREE.MathUtils.clamp(pt.x, -21, 21);
-          const cz = THREE.MathUtils.clamp(pt.z, -16, 17);
-          moveTargetRef.current = new THREE.Vector3(cx, 0, cz);
-          pendingSpotRef.current = null;
-          setSelectedSpot(null);
-          rippleLifeRef.current = 1.0;
-          park.ripple.position.set(cx, 0.09, cz);
-        }
+      const groundHits = raycaster.intersectObject(park.groundMesh, false);
+      if (groundHits.length > 0) {
+        const pt = groundHits[0].point;
+        const cx = THREE.MathUtils.clamp(pt.x, -21, 21);
+        const cz = THREE.MathUtils.clamp(pt.z, -16, 17);
+        moveTargetRef.current = new THREE.Vector3(cx, 0, cz);
+        pendingSpotRef.current = null;
+        setSelectedSpot(null);
+        rippleLifeRef.current = 1.0;
+        park.ripple.position.set(cx, 0.09, cz);
       }
+    };
+
+    const onPointerCancel = () => {
+      lookDragging = false;
     };
 
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
 
     const onResize = () => {
       if (!container) return;
@@ -421,7 +439,7 @@ export const ParkScene3D: React.FC<ParkScene3DProps> = ({
         if (inputLen > 0.08) {
           moveTargetRef.current = null;
           pendingSpotRef.current = null;
-          const moveRate = 3.2;
+          const moveRate = WALK_SPEED_VALUES[speedModeRef.current];
           const speed = moveRate * delta;
           if (isFP) {
             _fwd.set(-Math.sin(fpYawRef.current), 0, -Math.cos(fpYawRef.current));
@@ -452,7 +470,7 @@ export const ParkScene3D: React.FC<ParkScene3DProps> = ({
           const dist = _dir.length();
           if (dist > 0.14) {
             _dir.normalize();
-            const moveRate = 3.1;
+            const moveRate = WALK_SPEED_VALUES[speedModeRef.current];
             const step = Math.min(dist, delta * moveRate);
             const nextPos = resolveCollisions(
               {
@@ -478,6 +496,8 @@ export const ParkScene3D: React.FC<ParkScene3DProps> = ({
           animateCharacterIdle(park.player, elapsed, delta);
         }
       }
+
+      animatePlayerMarker(park.player, elapsed, isFP);
 
       if (rippleLifeRef.current > 0) {
         rippleLifeRef.current = Math.max(0, rippleLifeRef.current - delta * 1.6);
@@ -584,17 +604,51 @@ export const ParkScene3D: React.FC<ParkScene3DProps> = ({
         }
       }
 
+      // Clean camera mode transitions (1ª vista eye-level <-> 3ª vista following player)
+      if (isFP && !prevIsFPRef.current) {
+        fpYawRef.current = pGroup.rotation.y + Math.PI;
+        fpPitchRef.current = 0.0;
+        controls.enabled = false;
+        park.player.group.visible = false;
+        camera.rotation.order = 'YXZ';
+      } else if (!isFP && prevIsFPRef.current) {
+        park.player.group.visible = true;
+        park.player.headGroup.visible = true;
+        camera.rotation.order = 'XYZ';
+        controls.enabled = true;
+        const backX = -Math.sin(pGroup.rotation.y);
+        const backZ = -Math.cos(pGroup.rotation.y);
+        controls.target.set(pGroup.position.x, 1.05, pGroup.position.z);
+        camera.position.set(
+          THREE.MathUtils.clamp(pGroup.position.x + backX * 14, -26, 26),
+          9.5,
+          THREE.MathUtils.clamp(pGroup.position.z + backZ * 14, -22, 24)
+        );
+        controls.update();
+      }
+      prevIsFPRef.current = isFP;
+
       // Camera positioning (1ª vista eye-level vs 3ª vista orbit — NEVER below ground!)
       if (isFP) {
         controls.enabled = false;
-        park.player.headGroup.visible = false;
-        camera.position.set(pGroup.position.x, Math.max(1.58, pGroup.position.y + 1.62), pGroup.position.z);
+        park.player.group.visible = false;
+        if (!moveTargetRef.current && !skatingRef.current) {
+          pGroup.rotation.y = fpYawRef.current + Math.PI;
+        }
+        const lookX = -Math.sin(fpYawRef.current);
+        const lookZ = -Math.cos(fpYawRef.current);
+        camera.position.set(
+          pGroup.position.x + lookX * 0.16,
+          Math.max(1.64, pGroup.position.y + 1.64),
+          pGroup.position.z + lookZ * 0.16
+        );
         camera.rotation.order = 'YXZ';
         camera.rotation.y = fpYawRef.current;
         camera.rotation.x = fpPitchRef.current;
         camera.rotation.z = 0;
       } else {
         controls.enabled = true;
+        park.player.group.visible = true;
         park.player.headGroup.visible = true;
         if (skatingRef.current) {
           controls.target.lerp(_target.set(pGroup.position.x, 1.0, pGroup.position.z), Math.min(1, delta * 6));
@@ -602,6 +656,8 @@ export const ParkScene3D: React.FC<ParkScene3DProps> = ({
         controls.update();
         if (camera.position.y < 1.35) camera.position.y = 1.35;
         if (controls.target.y < 0.4) controls.target.y = 0.4;
+        const safeCam = clampCameraOutsideColliders(camera.position, controls.target, park.colliders, 0.45);
+        camera.position.set(safeCam.x, safeCam.y, safeCam.z);
       }
 
       renderer.render(scene, camera);
@@ -621,6 +677,7 @@ export const ParkScene3D: React.FC<ParkScene3DProps> = ({
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       controls.dispose();
       skyRig.dispose();
@@ -681,6 +738,8 @@ export const ParkScene3D: React.FC<ParkScene3DProps> = ({
         onJoystickMove={(x, y) => {
           joystickRef.current = { x, y };
         }}
+        speedMode={speedMode}
+        onChangeSpeedMode={setSpeedMode}
         ridingLabel={skating ? 'Patinando en Skatepark' : null}
         onExitRide={() => {
           setSkating(false);

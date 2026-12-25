@@ -4,11 +4,21 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CITY_BUILDINGS } from '../data/worldMeta';
 import { buildMiniCity, CityHandles } from '../three/cityBuilder';
-import { animateCharacterIdle, animateCharacterWalk } from '../three/characterBuilder';
-import { resolveCollisions } from '../three/collision';
+import {
+  animateCharacterIdle,
+  animateCharacterWalk,
+  animatePlayerMarker,
+  attachPlayerMarker,
+} from '../three/characterBuilder';
+import { clampCameraOutsideColliders, resolveCollisions } from '../three/collision';
 import { buildSkyRig, LightingMood, updateSkyRig } from '../three/worldAtmosphere';
 import { CharacterAppearance, CityBuildingId, CityBuildingMeta } from '../types/game';
-import { CameraMode, SceneControlsHUD } from './SceneControlsHUD';
+import {
+  CameraMode,
+  SceneControlsHUD,
+  WALK_SPEED_VALUES,
+  WalkSpeedMode,
+} from './SceneControlsHUD';
 
 interface CityScene3DProps {
   appearance: CharacterAppearance;
@@ -45,20 +55,24 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
   const policeTimerRef = useRef(0);
   const policeSpawnRef = useRef(new THREE.Vector3(-12, 0, 14.8));
   const cameraModeRef = useRef<CameraMode>('orbit');
+  const speedModeRef = useRef<WalkSpeedMode>('fast');
   const joystickRef = useRef({ x: 0, y: 0 });
   const keysRef = useRef<Record<string, boolean>>({});
   const fpYawRef = useRef(-Math.PI / 2);
-  const fpPitchRef = useRef(0.02);
+  const fpPitchRef = useRef(0.0);
+  const prevIsFPRef = useRef(false);
   const moveTargetRef = useRef<THREE.Vector3 | null>(new THREE.Vector3(-8.6, 0, 2.2));
   const pendingBuildingRef = useRef<CityBuildingMeta | null>(null);
   const rippleLifeRef = useRef(0);
   const labelElsRef = useRef<Map<CityBuildingId, HTMLButtonElement>>(new Map());
   const [cameraMode, setCameraMode] = useState<CameraMode>('orbit');
+  const [speedMode, setSpeedMode] = useState<WalkSpeedMode>('fast');
   const [webglFailed, setWebglFailed] = useState(false);
 
   onSelectRef.current = onSelectBuilding;
   lightingMoodRef.current = lightingMood;
   cameraModeRef.current = cameraMode;
+  speedModeRef.current = speedMode;
   holdingPhoneRef.current = holdingPhone;
 
   useEffect(() => {
@@ -188,7 +202,7 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
     controls.target.set(2.2, 1.0, 1.4);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.06;
-    controls.minDistance = 12;
+    controls.minDistance = 8;
     controls.maxDistance = 68;
     controls.minPolarAngle = 0.35;
     controls.maxPolarAngle = Math.PI / 2.28;
@@ -216,6 +230,7 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
     scene.add(rim);
 
     const city = buildMiniCity(appearance);
+    attachPlayerMarker(city.player);
     handlesRef.current = city;
     scene.add(city.root);
 
@@ -275,23 +290,26 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
         }
       }
 
-      if (cameraModeRef.current === 'orbit') {
-        const groundHits = raycaster.intersectObject(city.groundMesh, false);
-        if (groundHits.length > 0) {
-          const pt = groundHits[0].point;
-          const clampedX = THREE.MathUtils.clamp(pt.x, -15.4, 19.2);
-          const clampedZ = THREE.MathUtils.clamp(pt.z, -13.4, 16.8);
-          moveTargetRef.current = new THREE.Vector3(clampedX, 0, clampedZ);
-          pendingBuildingRef.current = null;
-          rippleLifeRef.current = 1.0;
-          city.ripple.position.set(clampedX, 0.11, clampedZ);
-        }
+      const groundHits = raycaster.intersectObject(city.groundMesh, false);
+      if (groundHits.length > 0) {
+        const pt = groundHits[0].point;
+        const clampedX = THREE.MathUtils.clamp(pt.x, -15.4, 19.2);
+        const clampedZ = THREE.MathUtils.clamp(pt.z, -13.4, 16.8);
+        moveTargetRef.current = new THREE.Vector3(clampedX, 0, clampedZ);
+        pendingBuildingRef.current = null;
+        rippleLifeRef.current = 1.0;
+        city.ripple.position.set(clampedX, 0.11, clampedZ);
       }
+    };
+
+    const onPointerCancel = () => {
+      lookDragging = false;
     };
 
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
 
     const onResize = () => {
       if (!container) return;
@@ -383,7 +401,7 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       if (Math.hypot(ix, iy) > 0.08) {
         moveTargetRef.current = null;
         pendingBuildingRef.current = null;
-        const moveRate = 3.2;
+        const moveRate = WALK_SPEED_VALUES[speedModeRef.current];
         const speed = moveRate * delta;
         if (isFP) {
           _fwd.set(-Math.sin(fpYawRef.current), 0, -Math.cos(fpYawRef.current));
@@ -414,7 +432,7 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
         const dist = _dir.length();
         if (dist > 0.14) {
           _dir.normalize();
-          const moveRate = 3.1;
+          const moveRate = WALK_SPEED_VALUES[speedModeRef.current];
           const step = Math.min(dist, delta * moveRate);
           const nextPos = resolveCollisions(
             {
@@ -439,6 +457,8 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       } else {
         animateCharacterIdle(city.player, elapsed, delta);
       }
+
+      animatePlayerMarker(city.player, elapsed, isFP);
 
       if (rippleLifeRef.current > 0) {
         rippleLifeRef.current = Math.max(0, rippleLifeRef.current - delta * 1.6);
@@ -579,20 +599,56 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
 
       city.boat.position.z = -16 + ((elapsed * 1.8) % 32);
 
+      // Clean camera mode transitions (1ª vista eye-level <-> 3ª vista following player, never snapping to park!)
+      if (isFP && !prevIsFPRef.current) {
+        fpYawRef.current = pGroup.rotation.y + Math.PI;
+        fpPitchRef.current = 0.0;
+        controls.enabled = false;
+        city.player.group.visible = false;
+        camera.rotation.order = 'YXZ';
+      } else if (!isFP && prevIsFPRef.current) {
+        city.player.group.visible = true;
+        city.player.headGroup.visible = true;
+        camera.rotation.order = 'XYZ';
+        controls.enabled = true;
+        const backX = -Math.sin(pGroup.rotation.y);
+        const backZ = -Math.cos(pGroup.rotation.y);
+        controls.target.set(pGroup.position.x, 1.05, pGroup.position.z);
+        camera.position.set(
+          THREE.MathUtils.clamp(pGroup.position.x + backX * 15, -24, 28),
+          10.5,
+          THREE.MathUtils.clamp(pGroup.position.z + backZ * 15, -22, 28)
+        );
+        controls.update();
+      }
+      prevIsFPRef.current = isFP;
+
       if (isFP) {
         controls.enabled = false;
-        city.player.headGroup.visible = false;
-        camera.position.set(pGroup.position.x, 1.62, pGroup.position.z);
+        city.player.group.visible = false;
+        if (!moveTargetRef.current) {
+          pGroup.rotation.y = fpYawRef.current + Math.PI;
+        }
+        const lookX = -Math.sin(fpYawRef.current);
+        const lookZ = -Math.cos(fpYawRef.current);
+        camera.position.set(
+          pGroup.position.x + lookX * 0.16,
+          1.64,
+          pGroup.position.z + lookZ * 0.16
+        );
         camera.rotation.order = 'YXZ';
         camera.rotation.y = fpYawRef.current;
         camera.rotation.x = fpPitchRef.current;
         camera.rotation.z = 0;
       } else {
         controls.enabled = true;
+        city.player.group.visible = true;
         city.player.headGroup.visible = true;
         controls.update();
         if (camera.position.y < 1.35) camera.position.y = 1.35;
         if (controls.target.y < 0.4) controls.target.y = 0.4;
+        const safeCam = clampCameraOutsideColliders(camera.position, controls.target, city.colliders, 0.45);
+        camera.position.set(safeCam.x, safeCam.y, safeCam.z);
       }
 
       renderer.render(scene, camera);
@@ -612,6 +668,7 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       controls.dispose();
       skyRig.dispose();
@@ -647,6 +704,8 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
         onJoystickMove={(x, y) => {
           joystickRef.current = { x, y };
         }}
+        speedMode={speedMode}
+        onChangeSpeedMode={setSpeedMode}
       />
 
       <div className="pointer-events-none absolute inset-0 overflow-hidden">

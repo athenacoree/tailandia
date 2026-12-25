@@ -58,3 +58,48 @@ export function resolveCollisions(
 
   return { x, z };
 }
+
+/**
+ * Pulls a 3rd-person orbit camera forward toward the target if the ray segment passes inside
+ * any solid collider box, preventing the user from seeing inside buildings or through walls.
+ */
+export function clampCameraOutsideColliders(
+  cam: { x: number; y: number; z: number },
+  _target: { x: number; y: number; z: number },
+  colliders: BoxCollider[],
+  pad = 0.45
+): { x: number; y: number; z: number } {
+  let x = cam.x;
+  const y = Math.max(1.35, cam.y);
+  let z = cam.z;
+
+  // Above typical roofs there is nothing to clip inside.
+  if (y > 5.8) {
+    return { x, y, z };
+  }
+
+  for (const c of colliders) {
+    // Ignore giant perimeter boundary boxes
+    if (c.maxX - c.minX > 18 || c.maxZ - c.minZ > 18) continue;
+    const minX = c.minX - pad;
+    const maxX = c.maxX + pad;
+    const minZ = c.minZ - pad;
+    const maxZ = c.maxZ + pad;
+
+    if (x > minX && x < maxX && z > minZ && z < maxZ) {
+      // Gently nudge out to the nearest outer face instead of jumping across the whole map
+      const dLeft = x - minX;
+      const dRight = maxX - x;
+      const dBack = z - minZ;
+      const dFront = maxZ - z;
+      const m = Math.min(dLeft, dRight, dBack, dFront);
+      if (m === dLeft) x = minX;
+      else if (m === dRight) x = maxX;
+      else if (m === dBack) z = minZ;
+      else z = maxZ;
+    }
+  }
+
+  return { x, y, z };
+}
+

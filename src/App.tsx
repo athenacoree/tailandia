@@ -1,27 +1,56 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
-import { Moon, Sun, Sunset, X } from 'lucide-react';
-import { EventModal, NewLifeModal } from './components/ActivityModal';
-import { CareerView } from './components/CareerView';
-import { CityScene3D } from './components/CityScene3D';
-import { CityView } from './components/CityView';
-import { FinanceCivicView } from './components/FinanceCivicView';
+import { Moon, Smartphone, Sun, Sunset, X } from 'lucide-react';
 import { DockMenuAction, DockNotification, GlassNavDock } from './components/GlassNavDock';
 import { HeaderBar } from './components/HeaderBar';
-import { LocalSheetKind, LocalThingsSheet } from './components/LocalThingsSheet';
-import { LightingMood, MiradorView } from './components/MiradorView';
+import type { LocalSheetKind } from './components/LocalThingsSheet';
+import type { LightingMood } from './components/MiradorView';
 import { OfflineToast } from './components/OfflineToast';
-import { OverviewView } from './components/OverviewView';
-import { SmartPhone18 } from './components/SmartPhone18';
-import { SocialView } from './components/SocialView';
-import { WardrobeView } from './components/WardrobeView';
 import { getSocialClass } from './data/worldMeta';
 import { useGameStore } from './hooks/useGameStore';
 import { CityBuildingId, CityBuildingMeta, TabId } from './types/game';
 
 // Strictly mutually exclusive lazy-loaded 3D rooms (City, Park, Fairground, and Home NEVER load together)
+const CityScene3D = lazy(() =>
+  import('./components/CityScene3D').then((m) => ({ default: m.CityScene3D }))
+);
 const ParkScene3D = lazy(() => import('./components/ParkScene3D'));
 const FairgroundScene3D = lazy(() => import('./components/FairgroundScene3D'));
 const HomeInteriorScene3D = lazy(() => import('./components/HomeInteriorScene3D'));
+
+// Lazy-loaded UI views, modals & phone so only what you open downloads
+const OverviewView = lazy(() =>
+  import('./components/OverviewView').then((m) => ({ default: m.OverviewView }))
+);
+const CityView = lazy(() =>
+  import('./components/CityView').then((m) => ({ default: m.CityView }))
+);
+const CareerView = lazy(() =>
+  import('./components/CareerView').then((m) => ({ default: m.CareerView }))
+);
+const WardrobeView = lazy(() =>
+  import('./components/WardrobeView').then((m) => ({ default: m.WardrobeView }))
+);
+const FinanceCivicView = lazy(() =>
+  import('./components/FinanceCivicView').then((m) => ({ default: m.FinanceCivicView }))
+);
+const SocialView = lazy(() =>
+  import('./components/SocialView').then((m) => ({ default: m.SocialView }))
+);
+const LocalThingsSheet = lazy(() =>
+  import('./components/LocalThingsSheet').then((m) => ({ default: m.LocalThingsSheet }))
+);
+const MiradorView = lazy(() =>
+  import('./components/MiradorView').then((m) => ({ default: m.MiradorView }))
+);
+const SmartPhone18 = lazy(() =>
+  import('./components/SmartPhone18').then((m) => ({ default: m.SmartPhone18 }))
+);
+const EventModal = lazy(() =>
+  import('./components/ActivityModal').then((m) => ({ default: m.EventModal }))
+);
+const NewLifeModal = lazy(() =>
+  import('./components/ActivityModal').then((m) => ({ default: m.NewLifeModal }))
+);
 
 type ActiveSheet =
   | null
@@ -83,6 +112,7 @@ export default function App() {
   const [focusBuildingId, setFocusBuildingId] = useState<CityBuildingId | null>(null);
   const [showNewLife, setShowNewLife] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
+  const [phoneLoaded, setPhoneLoaded] = useState(false);
   const [policeDispatchId, setPoliceDispatchId] = useState(0);
   const [policeDismissId, setPoliceDismissId] = useState(0);
   const [lastSeenLogCount, setLastSeenLogCount] = useState<number>(state.logs.length);
@@ -237,16 +267,24 @@ export default function App() {
       {/* Strictly mutually exclusive 3D worlds: City, Park, Fairground, and Home NEVER load simultaneously */}
       <div className="fixed inset-0 z-0">
         {activeScene === 'city' ? (
-          <CityScene3D
-            key="city-room"
-            appearance={state.appearance}
-            lightingMood={lightingMood}
-            onSelectBuilding={handleSelectBuilding}
-            focusBuildingId={focusBuildingId}
-            holdingPhone={phoneOpen}
-            policeDispatchId={policeDispatchId}
-            policeDismissId={policeDismissId}
-          />
+          <Suspense
+            fallback={
+              <div className="flex h-full w-full items-center justify-center bg-[#DCEFF2] text-sm font-semibold text-[#0B6E69]">
+                Cargando ciudad 3D…
+              </div>
+            }
+          >
+            <CityScene3D
+              key="city-room"
+              appearance={state.appearance}
+              lightingMood={lightingMood}
+              onSelectBuilding={handleSelectBuilding}
+              focusBuildingId={focusBuildingId}
+              holdingPhone={phoneOpen}
+              policeDispatchId={policeDispatchId}
+              policeDismissId={policeDismissId}
+            />
+          </Suspense>
         ) : activeScene === 'park' ? (
           <Suspense
             fallback={
@@ -405,6 +443,13 @@ export default function App() {
             </div>
 
             <div className="flex-1 overflow-y-auto px-4 pt-5 pb-28 sm:px-6 sm:pb-24">
+              <Suspense
+                fallback={
+                  <div className="flex min-h-[180px] items-center justify-center text-xs font-semibold text-[#0B6E69]">
+                    Cargando sección…
+                  </div>
+                }
+              >
               {activeSheet === 'overview' && (
                 <div className="space-y-5">
                   <div className="surface-card flex flex-wrap items-center justify-between gap-2 rounded-2xl p-4">
@@ -530,34 +575,62 @@ export default function App() {
                   onImportSave={importSave}
                 />
               )}
+              </Suspense>
             </div>
           </div>
         </div>
       )}
 
-      {/* Interactive Titanium iPhone 18 Pro (calls, SMS, 191 police dispatch/retire, live camera, YouTube, PromptPay & GPS) */}
-      <SmartPhone18
-        isOpen={phoneOpen}
-        onToggleOpen={setPhoneOpen}
-        state={state}
-        activeScene={activeScene}
-        lightingMood={lightingMood}
-        onChangeMood={setLightingMood}
-        onDispatchPolice={() => {
-          setActiveSheet(null);
-          setPoliceDispatchId((n) => n + 1);
-        }}
-        onDismissPolice={() => setPoliceDismissId((n) => n + 1)}
-        onJumpToBuilding={(id) => {
-          setActiveScene('city');
-          setActiveSheet(null);
-          setFocusBuildingId(id);
-        }}
-        onOpenBank={() => setActiveSheet('bank')}
-        onOpenHospital={() => setActiveSheet('hospital')}
-        onEnterPark={enterParkRoom}
-        onEnterHome={enterHomeRoom}
-      />
+      {/* Interactive Titanium iPhone 18 Pro (lazy-loaded on first tap to keep initial bundle ultra-fast) */}
+      {!phoneLoaded ? (
+        <button
+          type="button"
+          onClick={() => {
+            setPhoneLoaded(true);
+            setPhoneOpen(true);
+          }}
+          aria-label="Abrir iPhone 18"
+          className="nav-pill-glass tap-spring fixed right-4 bottom-20 z-30 flex items-center gap-2 rounded-full px-3.5 py-2.5 text-slate-900 shadow-[0_10px_28px_rgba(15,42,52,0.22)] hover:bg-white sm:bottom-6 sm:right-5"
+        >
+          <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-slate-900 text-white">
+            <Smartphone className="h-3.5 w-3.5" />
+          </span>
+          <span className="text-xs font-bold tracking-tight">iPhone 18</span>
+        </button>
+      ) : (
+        <Suspense
+          fallback={
+            phoneOpen ? (
+              <div className="nav-pill-glass fixed right-4 bottom-20 z-30 rounded-full px-4 py-2 text-xs font-semibold text-[#0B6E69] sm:right-5 sm:bottom-6">
+                Abriendo iPhone 18…
+              </div>
+            ) : null
+          }
+        >
+          <SmartPhone18
+            isOpen={phoneOpen}
+            onToggleOpen={setPhoneOpen}
+            state={state}
+            activeScene={activeScene}
+            lightingMood={lightingMood}
+            onChangeMood={setLightingMood}
+            onDispatchPolice={() => {
+              setActiveSheet(null);
+              setPoliceDispatchId((n) => n + 1);
+            }}
+            onDismissPolice={() => setPoliceDismissId((n) => n + 1)}
+            onJumpToBuilding={(id) => {
+              setActiveScene('city');
+              setActiveSheet(null);
+              setFocusBuildingId(id);
+            }}
+            onOpenBank={() => setActiveSheet('bank')}
+            onOpenHospital={() => setActiveSheet('hospital')}
+            onEnterPark={enterParkRoom}
+            onEnterHome={enterHomeRoom}
+          />
+        </Suspense>
+      )}
 
       {/* Single compact translucent bar with status, notifications & 3 floating bubbles menu */}
       <GlassNavDock
@@ -568,14 +641,18 @@ export default function App() {
       />
 
       {state.pendingEvent && (
-        <EventModal event={state.pendingEvent} onChoose={resolveEvent} />
+        <Suspense fallback={null}>
+          <EventModal event={state.pendingEvent} onChoose={resolveEvent} />
+        </Suspense>
       )}
 
       {showNewLife && (
-        <NewLifeModal
-          onClose={() => setShowNewLife(false)}
-          onStart={(bgId, customName) => resetLife(bgId, customName)}
-        />
+        <Suspense fallback={null}>
+          <NewLifeModal
+            onClose={() => setShowNewLife(false)}
+            onStart={(bgId, customName) => resetLife(bgId, customName)}
+          />
+        </Suspense>
       )}
     </div>
   );

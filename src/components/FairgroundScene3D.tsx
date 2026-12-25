@@ -5,12 +5,23 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { FAIRGROUND_SPOTS } from '../data/fairgroundMeta';
 import { formatBaht } from '../hooks/useGameStore';
-import { animateCharacterIdle, animateCharacterWalk, setCharacterSeated } from '../three/characterBuilder';
-import { resolveCollisions } from '../three/collision';
+import {
+  animateCharacterIdle,
+  animateCharacterWalk,
+  animatePlayerMarker,
+  attachPlayerMarker,
+  setCharacterSeated,
+} from '../three/characterBuilder';
+import { clampCameraOutsideColliders, resolveCollisions } from '../three/collision';
 import { buildFairgroundScene, FairgroundHandles } from '../three/fairgroundBuilder';
 import { buildSkyRig, LightingMood, updateSkyRig } from '../three/worldAtmosphere';
 import { CharacterAppearance, FairgroundSpotId, FairgroundSpotMeta } from '../types/game';
-import { CameraMode, SceneControlsHUD } from './SceneControlsHUD';
+import {
+  CameraMode,
+  SceneControlsHUD,
+  WALK_SPEED_VALUES,
+  WalkSpeedMode,
+} from './SceneControlsHUD';
 
 interface FairgroundScene3DProps {
   appearance: CharacterAppearance;
@@ -52,17 +63,20 @@ export const FairgroundScene3D: React.FC<FairgroundScene3DProps> = ({
   const policeTimerRef = useRef(0);
   const policeSpawnRef = useRef(new THREE.Vector3(0, 0, 8.6));
   const cameraModeRef = useRef<CameraMode>('orbit');
+  const speedModeRef = useRef<WalkSpeedMode>('fast');
   const activeRideRef = useRef<ActiveRide>('none');
   const joystickRef = useRef({ x: 0, y: 0 });
   const keysRef = useRef<Record<string, boolean>>({});
   const fpYawRef = useRef(0);
-  const fpPitchRef = useRef(0.05);
+  const fpPitchRef = useRef(0.0);
+  const prevIsFPRef = useRef(false);
   const moveTargetRef = useRef<THREE.Vector3 | null>(null);
   const pendingSpotRef = useRef<FairgroundSpotMeta | null>(null);
   const rippleLifeRef = useRef(0);
   const labelElsRef = useRef<Map<FairgroundSpotId, HTMLButtonElement>>(new Map());
 
   const [cameraMode, setCameraMode] = useState<CameraMode>('orbit');
+  const [speedMode, setSpeedMode] = useState<WalkSpeedMode>('fast');
   const [activeRide, setActiveRide] = useState<ActiveRide>('none');
   const [selectedSpot, setSelectedSpot] = useState<FairgroundSpotMeta | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
@@ -70,6 +84,7 @@ export const FairgroundScene3D: React.FC<FairgroundScene3DProps> = ({
   moodRef.current = lightingMood;
   onBackRef.current = onBackToPark;
   cameraModeRef.current = cameraMode;
+  speedModeRef.current = speedMode;
   activeRideRef.current = activeRide;
   holdingPhoneRef.current = holdingPhone;
 
@@ -235,6 +250,7 @@ export const FairgroundScene3D: React.FC<FairgroundScene3DProps> = ({
     scene.add(rim);
 
     const fair = buildFairgroundScene(appearance);
+    attachPlayerMarker(fair.player);
     handlesRef.current = fair;
     scene.add(fair.root);
 
@@ -300,24 +316,27 @@ export const FairgroundScene3D: React.FC<FairgroundScene3DProps> = ({
         }
       }
 
-      if (cameraModeRef.current === 'orbit') {
-        const groundHits = raycaster.intersectObject(fair.groundMesh, false);
-        if (groundHits.length > 0) {
-          const pt = groundHits[0].point;
-          const cx = THREE.MathUtils.clamp(pt.x, -12, 12);
-          const cz = THREE.MathUtils.clamp(pt.z, -12, 10.5);
-          moveTargetRef.current = new THREE.Vector3(cx, 0, cz);
-          pendingSpotRef.current = null;
-          setSelectedSpot(null);
-          rippleLifeRef.current = 1.0;
-          fair.ripple.position.set(cx, 0.1, cz);
-        }
+      const groundHits = raycaster.intersectObject(fair.groundMesh, false);
+      if (groundHits.length > 0) {
+        const pt = groundHits[0].point;
+        const cx = THREE.MathUtils.clamp(pt.x, -12, 12);
+        const cz = THREE.MathUtils.clamp(pt.z, -12, 10.5);
+        moveTargetRef.current = new THREE.Vector3(cx, 0, cz);
+        pendingSpotRef.current = null;
+        setSelectedSpot(null);
+        rippleLifeRef.current = 1.0;
+        fair.ripple.position.set(cx, 0.1, cz);
       }
+    };
+
+    const onPointerCancel = () => {
+      lookDragging = false;
     };
 
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
 
     const onResize = () => {
       if (!container) return;
@@ -472,7 +491,7 @@ export const FairgroundScene3D: React.FC<FairgroundScene3DProps> = ({
         if (inputLen > 0.08) {
           moveTargetRef.current = null;
           pendingSpotRef.current = null;
-          const moveRate = 3.1;
+          const moveRate = WALK_SPEED_VALUES[speedModeRef.current];
           const speed = moveRate * delta;
           if (isFP) {
             _fwd.set(-Math.sin(fpYawRef.current), 0, -Math.cos(fpYawRef.current));
@@ -503,7 +522,7 @@ export const FairgroundScene3D: React.FC<FairgroundScene3DProps> = ({
           const dist = _dir.length();
           if (dist > 0.14) {
             _dir.normalize();
-            const moveRate = 3.0;
+            const moveRate = WALK_SPEED_VALUES[speedModeRef.current];
             const step = Math.min(dist, delta * moveRate);
             const nextPos = resolveCollisions(
               {
@@ -529,6 +548,8 @@ export const FairgroundScene3D: React.FC<FairgroundScene3DProps> = ({
           animateCharacterIdle(fair.player, elapsed, delta);
         }
       }
+
+      animatePlayerMarker(fair.player, elapsed, isFP || riding);
 
       // Dispatched Tourist Police Officer approaches player, assists ~9s, then retires cleanly
       if (policePhaseRef.current !== 'hidden' && !riding) {
@@ -601,19 +622,48 @@ export const FairgroundScene3D: React.FC<FairgroundScene3DProps> = ({
         fair.ripple.scale.set(sc, sc, 1);
       }
 
+      // Clean camera mode transitions (1ª vista eye-level <-> 3ª vista following player)
+      if (isFP && !prevIsFPRef.current) {
+        fpYawRef.current = pGroup.rotation.y + Math.PI;
+        fpPitchRef.current = 0.0;
+        controls.enabled = false;
+        fair.player.group.visible = false;
+        camera.rotation.order = 'YXZ';
+      } else if (!isFP && prevIsFPRef.current) {
+        fair.player.group.visible = true;
+        fair.player.headGroup.visible = true;
+        camera.rotation.order = 'XYZ';
+        controls.enabled = true;
+        pGroup.getWorldPosition(_seatWorld);
+        const focusX = riding ? _seatWorld.x : pGroup.position.x;
+        const focusY = riding ? Math.max(0.8, _seatWorld.y + 0.75) : 1.05;
+        const focusZ = riding ? _seatWorld.z : pGroup.position.z;
+        const backX = -Math.sin(pGroup.rotation.y);
+        const backZ = -Math.cos(pGroup.rotation.y);
+        controls.target.set(focusX, focusY, focusZ);
+        camera.position.set(
+          THREE.MathUtils.clamp(focusX + backX * 13, -19, 19),
+          Math.max(8.5, focusY + 6.5),
+          THREE.MathUtils.clamp(focusZ + backZ * 13, -18, 19)
+        );
+        controls.update();
+      }
+      prevIsFPRef.current = isFP;
+
       // Camera positioning: seamless 1ª vista (seated looking 360°) vs 3ª vista (NEVER below ground!)
       if (riding) {
         pGroup.getWorldPosition(_seatWorld);
         if (isFP) {
           controls.enabled = false;
-          fair.player.headGroup.visible = false;
-          camera.position.set(_seatWorld.x, Math.max(1.25, _seatWorld.y + 0.92), _seatWorld.z);
+          fair.player.group.visible = false;
+          camera.position.set(_seatWorld.x, Math.max(1.25, _seatWorld.y + 0.96), _seatWorld.z);
           camera.rotation.order = 'YXZ';
           camera.rotation.y = fpYawRef.current;
           camera.rotation.x = fpPitchRef.current;
           camera.rotation.z = 0;
         } else {
           controls.enabled = true;
+          fair.player.group.visible = true;
           fair.player.headGroup.visible = true;
           controls.target.lerp(
             _target.set(_seatWorld.x, Math.max(0.5, _seatWorld.y + 0.75), _seatWorld.z),
@@ -624,18 +674,30 @@ export const FairgroundScene3D: React.FC<FairgroundScene3DProps> = ({
         }
       } else if (isFP) {
         controls.enabled = false;
-        fair.player.headGroup.visible = false;
-        camera.position.set(pGroup.position.x, 1.58, pGroup.position.z);
+        fair.player.group.visible = false;
+        if (!moveTargetRef.current) {
+          pGroup.rotation.y = fpYawRef.current + Math.PI;
+        }
+        const lookX = -Math.sin(fpYawRef.current);
+        const lookZ = -Math.cos(fpYawRef.current);
+        camera.position.set(
+          pGroup.position.x + lookX * 0.16,
+          1.64,
+          pGroup.position.z + lookZ * 0.16
+        );
         camera.rotation.order = 'YXZ';
         camera.rotation.y = fpYawRef.current;
         camera.rotation.x = fpPitchRef.current;
         camera.rotation.z = 0;
       } else {
         controls.enabled = true;
+        fair.player.group.visible = true;
         fair.player.headGroup.visible = true;
         controls.update();
         if (camera.position.y < 1.35) camera.position.y = 1.35;
         if (controls.target.y < 0.4) controls.target.y = 0.4;
+        const safeCam = clampCameraOutsideColliders(camera.position, controls.target, fair.colliders, 0.45);
+        camera.position.set(safeCam.x, safeCam.y, safeCam.z);
       }
 
       renderer.render(scene, camera);
@@ -655,6 +717,7 @@ export const FairgroundScene3D: React.FC<FairgroundScene3DProps> = ({
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       controls.dispose();
       skyRig.dispose();
@@ -719,6 +782,8 @@ export const FairgroundScene3D: React.FC<FairgroundScene3DProps> = ({
         onJoystickMove={(x, y) => {
           joystickRef.current = { x, y };
         }}
+        speedMode={speedMode}
+        onChangeSpeedMode={setSpeedMode}
         ridingLabel={rideLabel}
         onExitRide={() => {
           setActiveRide('none');

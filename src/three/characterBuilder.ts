@@ -28,6 +28,8 @@ export interface ArticulatedCharacter {
   gaitPhase: number;
   gaitWeight: number;
   holdingPhone: boolean;
+  playerMarker?: THREE.Group;
+  playerRing?: THREE.Mesh;
 }
 
 const THIGH_LEN = 0.39;
@@ -662,52 +664,56 @@ export function animateCharacterWalk(
   speed = 1.6,
   _phaseOffset = 0
 ) {
-  // Calm human walking cadence scaled proportionally to movement speed
-  const cadence = THREE.MathUtils.clamp(speed * 2.25, 3.6, 5.8);
+  // Natural cadence & stride scaled cleanly across calm strolling, brisk walking, and running
+  const runFactor = THREE.MathUtils.clamp((speed - 1.5) / 3.4, 0, 1);
+  const cadence = THREE.MathUtils.clamp(speed * 2.45, 3.4, 9.6);
   char.gaitPhase += delta * cadence;
-  char.gaitWeight = THREE.MathUtils.damp(char.gaitWeight, 1, 8, delta);
+  char.gaitWeight = THREE.MathUtils.damp(char.gaitWeight, 1, 9, delta);
 
   const w = char.gaitWeight;
   const p = char.gaitPhase;
 
-  // Natural gentle hip swing (no wild sprint angles!)
-  const hipAmp = 0.34 * w;
+  // Wider swing and slightly higher knee lift when jogging/running
+  const hipAmp = (0.28 + runFactor * 0.28) * w;
   const lHip = Math.sin(p) * hipAmp;
   const rHip = -lHip;
 
-  // Smooth knee flexion on swing phase only (keeps planted leg straight!)
-  const lKnee = Math.max(0, -Math.sin(p + 0.55)) * 0.42 * w;
-  const rKnee = Math.max(0, Math.sin(p + 0.55)) * 0.42 * w;
+  const kneeAmp = 0.34 + runFactor * 0.36;
+  const lKnee = Math.max(0, -Math.sin(p + 0.55)) * kneeAmp * w;
+  const rKnee = Math.max(0, Math.sin(p + 0.55)) * kneeAmp * w;
 
   char.leftLeg.rotation.x = lHip;
   char.rightLeg.rotation.x = rHip;
   char.leftKnee.rotation.x = lKnee;
   char.rightKnee.rotation.x = rKnee;
 
-  // Compute exact vertical reach of both legs and raise hips so lowest sole ALWAYS clears y = GROUND_PAD
+  // Compute exact vertical reach of both legs so lowest sole ALWAYS clears y = GROUND_PAD
   const reachL = THIGH_LEN * Math.cos(lHip) + SHIN_LEN * Math.cos(lHip + lKnee);
   const reachR = THIGH_LEN * Math.cos(rHip) + SHIN_LEN * Math.cos(rHip + rKnee);
   const lowestFootReach = Math.max(reachL, reachR);
-  const targetHipY = GROUND_PAD + HIP_OFFSET_Y + lowestFootReach + SOLE_OFFSET;
+  const bounce = runFactor * Math.max(0, Math.abs(Math.sin(p))) * 0.032 * w;
+  const targetHipY = GROUND_PAD + HIP_OFFSET_Y + lowestFootReach + SOLE_OFFSET + bounce;
   char.bodyGroup.position.y = targetHipY;
 
-  // Gentle counter-swing arms + relaxed elbows (right hand raises phone when active!)
-  char.leftArm.rotation.x = -lHip * 0.72;
-  char.leftElbow.rotation.x = -0.18 - Math.max(0, -Math.sin(p)) * 0.25 * w;
+  // Counter-swing arms (pumping higher when running; right hand holds phone when active)
+  const armFactor = 0.7 + runFactor * 0.45;
+  const elbowBase = -0.18 - runFactor * 0.52;
+  char.leftArm.rotation.x = -lHip * armFactor;
+  char.leftElbow.rotation.x = elbowBase - Math.max(0, -Math.sin(p)) * 0.28 * w;
   if (char.holdingPhone) {
     char.phoneProp.visible = true;
     char.rightArm.rotation.x = THREE.MathUtils.damp(char.rightArm.rotation.x, -0.78, 10, delta);
     char.rightElbow.rotation.x = THREE.MathUtils.damp(char.rightElbow.rotation.x, -0.85, 10, delta);
   } else {
     char.phoneProp.visible = false;
-    char.rightArm.rotation.x = -rHip * 0.72;
-    char.rightElbow.rotation.x = -0.18 - Math.max(0, Math.sin(p)) * 0.25 * w;
+    char.rightArm.rotation.x = -rHip * armFactor;
+    char.rightElbow.rotation.x = elbowBase - Math.max(0, Math.sin(p)) * 0.28 * w;
   }
 
-  // Subtle torso twist, forward lean, pelvic sway & calm head stabilization
-  char.spineGroup.rotation.y = Math.sin(p) * 0.065 * w;
-  char.spineGroup.rotation.x = 0.03 * w;
-  char.bodyGroup.rotation.z = Math.cos(p) * 0.018 * w;
+  // Subtle torso twist, dynamic forward lean when running & calm head stabilization
+  char.spineGroup.rotation.y = Math.sin(p) * (0.06 + runFactor * 0.05) * w;
+  char.spineGroup.rotation.x = (0.025 + runFactor * 0.12) * w;
+  char.bodyGroup.rotation.z = Math.cos(p) * (0.016 + runFactor * 0.014) * w;
   char.headGroup.rotation.y = -char.spineGroup.rotation.y * 0.55;
 }
 
@@ -878,3 +884,88 @@ export function buildPoliceOfficer(
   officer.spineGroup.add(epL, epR, cord, badge, nameBar, radioMic, beltBuckle, holster, pouch);
   return officer;
 }
+
+/**
+ * Adds a sleek floating emerald-and-gold diamond marker above the PLAYER avatar's head
+ * plus a soft ground locator ring so the user always instantly knows who and where they are.
+ */
+export function attachPlayerMarker(char: ArticulatedCharacter) {
+  if (char.playerMarker) return;
+
+  const marker = new THREE.Group();
+  marker.position.set(0, 2.28, 0);
+
+  // Floating translucent emerald diamond (Octahedron)
+  const diamondGeo = new THREE.OctahedronGeometry(0.16, 0);
+  diamondGeo.scale(0.85, 1.38, 0.85);
+  const diamondMat = new THREE.MeshStandardMaterial({
+    color: '#10B981',
+    emissive: '#059669',
+    emissiveIntensity: 0.95,
+    roughness: 0.16,
+    metalness: 0.35,
+  });
+  const diamond = new THREE.Mesh(diamondGeo, diamondMat);
+  marker.add(diamond);
+
+  // Crisp gold equatorial halo around diamond
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.22, 0.018, 8, 24),
+    new THREE.MeshBasicMaterial({ color: '#FBBF24' })
+  );
+  ring.rotation.x = Math.PI / 2;
+  marker.add(ring);
+
+  // Tiny downward pointer cone right beneath diamond
+  const tip = new THREE.Mesh(
+    new THREE.ConeGeometry(0.06, 0.12, 8),
+    new THREE.MeshBasicMaterial({ color: '#FDE047' })
+  );
+  tip.rotation.x = Math.PI;
+  tip.position.y = -0.29;
+  marker.add(tip);
+
+  // Soft luminous ground ring under player's feet
+  const groundRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.36, 0.44, 32),
+    new THREE.MeshBasicMaterial({
+      color: '#10B981',
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    })
+  );
+  groundRing.rotation.x = -Math.PI / 2;
+  groundRing.position.y = 0.045;
+
+  char.group.add(marker, groundRing);
+  char.playerMarker = marker;
+  char.playerRing = groundRing;
+}
+
+/** Gently floats and rotates the player's identity marker; hides it cleanly in 1st-person view. */
+export function animatePlayerMarker(
+  char: ArticulatedCharacter,
+  elapsed: number,
+  hidden = false
+) {
+  if (!char.playerMarker) {
+    attachPlayerMarker(char);
+  }
+  if (char.playerMarker) {
+    char.playerMarker.visible = !hidden;
+    if (!hidden) {
+      char.playerMarker.position.y = 2.28 + Math.sin(elapsed * 3.1) * 0.09;
+      char.playerMarker.rotation.y = elapsed * 1.4;
+    }
+  }
+  if (char.playerRing) {
+    char.playerRing.visible = !hidden;
+    if (!hidden) {
+      const s = 1 + Math.sin(elapsed * 2.6) * 0.06;
+      char.playerRing.scale.set(s, s, 1);
+    }
+  }
+}
+
