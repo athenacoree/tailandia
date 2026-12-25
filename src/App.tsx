@@ -113,7 +113,8 @@ export default function App() {
     kind: 'house',
     title: 'Casa Tropical Moderna',
   });
-  const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);\n  const [restaurantOpen, setRestaurantOpen] = useState(false);
+  const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
+  const [restaurantOpen, setRestaurantOpen] = useState(false);
   const [focusBuildingId, setFocusBuildingId] = useState<CityBuildingId | null>(null);
   const [showNewLife, setShowNewLife] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
