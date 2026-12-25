@@ -72,7 +72,7 @@ interface SmartPhone18Props {
   isOpen: boolean;
   onToggleOpen: (open: boolean) => void;
   state: GameState;
-  activeScene: 'city' | 'park' | 'fairground' | 'home' | 'store';
+  activeScene: 'city' | 'park' | 'fairground' | 'home' | 'store' | 'restaurant';
   lightingMood: LightingMood;
   onChangeMood: (mood: LightingMood) => void;
   onDispatchPolice: (unit: 'royal' | 'tourist', reason: string) => void;
