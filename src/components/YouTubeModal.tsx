@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { CSSProperties, useState } from 'react';
 import { ExternalLink, Play, Tv, X } from 'lucide-react';
 
 export interface YouTubeChannelItem {
@@ -28,9 +28,10 @@ interface YouTubeTvModalProps {
   onClose: () => void;
   onPowerOff?: () => void;
   screenMode?: boolean;
+  screenStyle?: CSSProperties;
 }
 
-export const YouTubeTvModal: React.FC<YouTubeTvModalProps> = ({ title, open, onClose, onPowerOff, screenMode = false }) => {
+export const YouTubeTvModal: React.FC<YouTubeTvModalProps> = ({ title, open, onClose, onPowerOff, screenMode = false, screenStyle }) => {
   const [selected, setSelected] = useState<YouTubeChannelItem>(YOUTUBE_PLAYLIST[0]);
   const [customInput, setCustomInput] = useState('');
   const [activeVideoId, setActiveVideoId] = useState<string>(YOUTUBE_PLAYLIST[0].videoId);
@@ -47,8 +48,8 @@ export const YouTubeTvModal: React.FC<YouTubeTvModalProps> = ({ title, open, onC
   return (
     <>
       {/* This single iframe remains mounted while the channel selector opens and closes. */}
-      <div className={screenMode
-        ? "fixed left-1/2 top-[24%] z-30 w-[min(44vw,460px)] -translate-x-1/2 overflow-hidden rounded-[4px] border-[5px] border-slate-950 bg-black text-white shadow-[0_12px_40px_rgba(0,0,0,0.65)] sm:top-[22%]"
+      <div style={screenMode ? screenStyle : undefined} className={screenMode
+        ? "pointer-events-auto absolute z-30 overflow-hidden rounded-[3px] border-[3px] border-slate-950 bg-black text-white shadow-[0_8px_24px_rgba(0,0,0,0.65)]"
         : "fixed bottom-5 right-4 z-40 w-56 overflow-hidden rounded-2xl border border-white/20 bg-slate-950 text-white shadow-2xl"}>
         <div className={screenMode ? "absolute right-1 top-1 z-10 flex items-center gap-1 opacity-90" : "flex items-center justify-between px-3 py-2"}>
           <span className={screenMode ? "sr-only" : "text-[10px] font-bold"}>TV encendida · {selected.title}</span>
