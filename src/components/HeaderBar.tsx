@@ -29,7 +29,7 @@ interface HeaderBarProps {
   onChangeSpeedMode: (mode: WalkSpeedMode) => void;
   onOpenPhone: () => void;
   onOpenStore?: () => void;
-  phoneActive?: boolean;
+  phoneActive?: boolean;\n  isHomeScene?: boolean;
 }
 
 const SPEED_OPTIONS: { id: WalkSpeedMode; label: string; activeClass: string }[] = [
@@ -166,6 +166,23 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
+
+          {isHomeScene && (
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                window.dispatchEvent(new Event('sawasdee:alexa-listen'));
+              }}
+              className="tap-spring flex w-full items-center gap-3 rounded-2xl bg-[#0B6E69] px-3.5 py-2.5 text-left text-white shadow-sm hover:bg-[#095955]"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-lg">🎙️</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-bold leading-tight">Alexa</span>
+                <span className="block truncate text-[10.5px] text-white/75">Control por voz · TV y luces</span>
+              </span>
+            </button>
+          )}
 
           {/* iPhone 18 Quick Bubble */}
           <button
