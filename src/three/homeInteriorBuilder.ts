@@ -89,6 +89,8 @@ export interface HomeInteriorHandles {
   tvHitMesh: THREE.Mesh | null;
   sofaHitMeshes: THREE.Object3D[];
   switchHitMeshes: THREE.Object3D[];
+  bathHitMeshes: THREE.Object3D[];
+  laundryHitMeshes: THREE.Object3D[];
   sofaAnchor: { x: number; z: number };
   artworkTargets: Map<string, THREE.Object3D>;
   doorTargets: DoorTarget[];
@@ -298,6 +300,8 @@ export function buildHomeInterior(
   const doorTargets: DoorTarget[] = [];
   const sofaHitMeshes: THREE.Object3D[] = [];
   const switchHitMeshes: THREE.Object3D[] = [];
+  const bathHitMeshes: THREE.Object3D[] = [];
+  const laundryHitMeshes: THREE.Object3D[] = [];
   const lampEmissiveMats: THREE.MeshStandardMaterial[] = [];
   const switchPaddles: THREE.Mesh[] = [];
   const switchLedMats: THREE.MeshBasicMaterial[] = [];
@@ -1241,6 +1245,14 @@ export function buildHomeInterior(
     const stoneMat = makeMat('#F8FAFC', 0.2, 0.1);
     const chromeMat = makeMat('#E2E8F0', 0.14, 0.9);
 
+    // Interactive spa controls and clothing basket.
+    const addBathTarget = (mesh: THREE.Mesh, action: 'shower' | 'tub' | 'basket') => {
+      mesh.userData.bathAction = action;
+      if (action === 'basket') laundryHitMeshes.push(mesh);
+      else bathHitMeshes.push(mesh);
+      return mesh;
+    };
+
     // Freestanding soaking tub
     const tub = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.62, 0.96), stoneMat);
     tub.position.set(-2.3, 0.31, -roomD / 2 + 0.78);
@@ -1251,6 +1263,10 @@ export function buildHomeInterior(
     water.rotation.x = -Math.PI / 2;
     water.position.set(-2.3, 0.58, -roomD / 2 + 0.78);
     root.add(tub, water);
+    const tubRim = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.08, 1.02), chromeMat);
+    tubRim.position.set(-2.3, 0.61, -roomD / 2 + 0.78);
+    root.add(tubRim);
+    addBathTarget(tub, 'tub');
 
     // Walk-in rain shower with glass partition
     const tray = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.08, 1.75), makeMat('#CBD5E1', 0.4, 0.1));
@@ -1263,6 +1279,10 @@ export function buildHomeInterior(
     const showerHead = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.04, 14), chromeMat);
     showerHead.position.set(2.9, 2.38, -roomD / 2 + 0.72);
     root.add(tray, glass, showerHead);
+    const showerControl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.07, 16), chromeMat);
+    showerControl.position.set(1.94, 1.05, -roomD / 2 + 1.72);
+    root.add(showerControl);
+    addBathTarget(tray, 'shower');
 
     // Double vanity sink + backlit LED mirror
     const vanity = new THREE.Mesh(
@@ -1307,6 +1327,22 @@ export function buildHomeInterior(
     const towel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.58, 0.48), makeMat('#0B6E69', 0.92, 0.0));
     towel.position.set(-roomW / 2 + 0.17, 1.12, 1.6);
     root.add(washer, washerDrum, washerPanel, towelBar, towel);
+    const basketGroup = new THREE.Group();
+    const basketMat = makeMat('#B88958', 0.9, 0.02);
+    const basketBody = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 0.48, 12, 1, true), basketMat);
+    basketBody.position.y = 0.24;
+    const basketBase = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.06, 12), basketMat);
+    basketBase.position.y = 0.04;
+    basketGroup.add(basketBody, basketBase);
+    basketGroup.position.set(roomW / 2 - 1.55, 0, 2.55);
+    basketGroup.userData.bathAction = 'basket';
+    laundryHitMeshes.push(basketBody, basketBase);
+    root.add(basketGroup);
+    const foldedLaundry = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.3), makeMat('#0B6E69', 0.95, 0));
+    foldedLaundry.position.set(roomW / 2 - 1.55, 0.48, 2.55);
+    foldedLaundry.userData.bathAction = 'basket';
+    laundryHitMeshes.push(foldedLaundry);
+    root.add(foldedLaundry);
 
     // Modern porcelain toilet
     const wcBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 0.62), stoneMat);
@@ -1382,6 +1418,8 @@ export function buildHomeInterior(
     tvHitMesh,
     sofaHitMeshes,
     switchHitMeshes,
+    bathHitMeshes,
+    laundryHitMeshes,
     sofaAnchor,
     artworkTargets,
     doorTargets,
