@@ -77,6 +77,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   const [sofaPosture, setSofaPosture] = useState<'standing' | 'sitting' | 'lying'>('standing');
   const [showSofaMenu, setShowSofaMenu] = useState(false);
   const [tvOpen, setTvOpen] = useState(false);
+  const [tvPowered, setTvPowered] = useState(false);
   const [activeArt, setActiveArt] = useState<InteriorArtworkMeta | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
   const [bathAction, setBathAction] = useState<'shower' | 'tub' | null>(null);
@@ -286,6 +287,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
           return;
         }
         if (obj.userData.interact === 'tv') {
+          setTvPowered(true);
           setTvOpen(true);
           return;
         }
@@ -853,7 +855,14 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
       )}
 
       {/* Working YouTube Smart TV Modal */}
-      {tvOpen && <YouTubeTvModal title={`Smart TV · ${title}`} onClose={() => setTvOpen(false)} />}
+      {tvPowered && (
+        <YouTubeTvModal
+          title={`Smart TV · ${title}`}
+          open={tvOpen}
+          onClose={() => setTvOpen(false)}
+          onPowerOff={() => { setTvOpen(false); setTvPowered(false); }}
+        />
+      )}
     </div>
   );
 };
