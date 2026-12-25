@@ -12,7 +12,7 @@ interface SocialViewProps {
   onImportSave: (json: string) => boolean;
 }
 
-type SocialSection = 'people' | 'risk' | 'backup';
+type SocialSection = 'people' | 'visits' | 'risk' | 'backup';
 
 export const SocialView: React.FC<SocialViewProps> = ({
   state,
@@ -22,6 +22,16 @@ export const SocialView: React.FC<SocialViewProps> = ({
   onImportSave,
 }) => {
   const [section, setSection] = useState<SocialSection>('people');
+  const [invited, setInvited] = useState<string[]>([]);
+  const [visitNotes, setVisitNotes] = useState<string[]>([]);
+  const inviteGuest = (name: string) => {
+    if (invited.includes(name)) return;
+    setInvited((current) => [...current, name]);
+    setVisitNotes((current) => [`${name} recibió tu invitación y llegará a tu casa.`, ...current].slice(0, 5));
+  };
+  const welcomeGuest = (name: string) => {
+    setVisitNotes((current) => [`Recibiste a ${name}. Puedes charlar, ofrecer algo de comer o salir juntos.`, ...current].slice(0, 5));
+  };
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -145,6 +155,41 @@ export const SocialView: React.FC<SocialViewProps> = ({
             );
           })}
         </div>
+      )}
+
+      {section === 'visits' && (
+        <section className="space-y-4">
+          <div className="surface-card rounded-3xl p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Tu casa, siempre con vida</h2>
+                <p className="mt-1 text-sm text-slate-600">Invita a tus amistades y organiza encuentros. Las invitaciones quedan registradas mientras mantienes abierta esta sección.</p>
+              </div>
+              <Users className="h-7 w-7 shrink-0 text-[#0B6E69]" />
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {state.contacts.filter((person) => person.role !== 'familia').map((person) => {
+                const sent = invited.includes(person.id);
+                return <div key={person.id} className="flex items-center justify-between gap-3 rounded-2xl bg-white/75 p-3 ring-1 ring-slate-900/5">
+                  <div className="min-w-0"><div className="truncate text-sm font-semibold text-slate-900">{person.name}</div><div className="text-xs text-slate-500 capitalize">{person.role} · Afinidad {person.affinity}%</div></div>
+                  <button type="button" onClick={() => inviteGuest(person.id)} disabled={sent} className="tap-spring rounded-xl bg-[#0B6E69] px-3 py-2 text-xs font-semibold text-white disabled:bg-slate-300">{sent ? 'Invitado' : 'Invitar a casa'}</button>
+                </div>;
+              })}
+            </div>
+          </div>
+          <div className="surface-card rounded-3xl p-5">
+            <h3 className="text-sm font-bold text-slate-900">Actividad de visitas</h3>
+            {invited.length === 0 ? <p className="mt-2 text-sm text-slate-500">Todavía no has invitado a nadie. Elige una amistad para empezar.</p> : <div className="mt-3 space-y-2">{invited.map((id) => {
+              const person = state.contacts.find((entry) => entry.id === id);
+              if (!person) return null;
+              return <div key={id} className="flex items-center justify-between gap-2 rounded-xl bg-white/70 p-3"><span className="text-sm font-medium text-slate-800">{person.name}</span><button type="button" onClick={() => welcomeGuest(person.name)} className="rounded-lg bg-amber-100 px-3 py-2 text-xs font-semibold text-amber-900">Registrar llegada</button></div>;
+            })}</div>}
+            {visitNotes.length > 0 && <ul className="mt-4 space-y-2 border-t border-slate-900/5 pt-3">{visitNotes.map((note, index) => <li key={index} className="text-xs text-slate-600">• {note}</li>)}</ul>}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {['Preparar comida y bebidas','Escuchar música juntos','Planear una salida al parque'].map((activity) => <div key={activity} className="rounded-2xl bg-[#E8F4F0] p-4 text-xs font-semibold text-[#145B52]"><Heart className="mb-2 h-4 w-4"/>{activity}</div>)}
+          </div>
+        </section>
       )}
 
       {section === 'risk' && (
