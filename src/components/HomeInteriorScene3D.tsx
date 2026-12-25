@@ -77,7 +77,11 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   const [sofaPosture, setSofaPosture] = useState<'standing' | 'sitting' | 'lying'>('standing');
   const [showSofaMenu, setShowSofaMenu] = useState(false);
   const [tvOpen, setTvOpen] = useState(false);
-  const [tvPowered, setTvPowered] = useState(false);\n  const tvPoweredRef = useRef(false);\n  const [tvScreenStyle, setTvScreenStyle] = useState<React.CSSProperties>({ display: 'none' });\n  const tvScreenStyleRef = useRef(true);\n  tvPoweredRef.current = tvPowered;
+  const [tvPowered, setTvPowered] = useState(false);
+  const tvPoweredRef = useRef(false);
+  const [tvScreenStyle, setTvScreenStyle] = useState<React.CSSProperties>({ display: 'none' });
+  const tvScreenStyleRef = useRef(true);
+  tvPoweredRef.current = tvPowered;
   const [activeArt, setActiveArt] = useState<InteriorArtworkMeta | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
   const [bathAction, setBathAction] = useState<'shower' | 'tub' | null>(null);
@@ -402,7 +406,8 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
     let frameId = 0;
     let alive = true;
     let lastTime = performance.now();
-    let elapsed = 0;\n    let lastTvProjection = 0;
+    let elapsed = 0;
+    let lastTvProjection = 0;
 
     function afterDraw(cb: () => void) {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -639,9 +644,12 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
           const right = Math.max(...points.map(p => p.x));
           const bottom = Math.max(...points.map(p => p.y));
           const polygon = points.map(p => `${((p.x-left)/Math.max(1,right-left))*100}% ${((p.y-top)/Math.max(1,bottom-top))*100}%`).join(', ');
-          tvScreenStyleRef.current = true;\n          setTvScreenStyle({ display: 'block', left, top, width: Math.max(1,right-left), height: Math.max(1,bottom-top), clipPath: `polygon(${polygon})` });
+          tvScreenStyleRef.current = true;
+          setTvScreenStyle({ display: 'block', left, top, width: Math.max(1,right-left), height: Math.max(1,bottom-top), clipPath: `polygon(${polygon})` });
         } else {
-          tvScreenStyleRef.current = false;\n          tvScreenStyleRef.current = false;\n        setTvScreenStyle({ display: 'none' });
+          tvScreenStyleRef.current = false;
+          tvScreenStyleRef.current = false;
+        setTvScreenStyle({ display: 'none' });
         }
       } else if ((!tvPoweredRef.current || activeRoomRef.current !== 'sala') && tvScreenStyleRef.current) {
         setTvScreenStyle({ display: 'none' });
@@ -944,7 +952,8 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
           open={tvOpen}
           onClose={() => setTvOpen(false)}
           onPowerOff={() => { setTvOpen(false); setTvPowered(false); }}
-          screenMode={activeRoom === 'sala'}\n          screenStyle={tvScreenStyle}
+          screenMode={activeRoom === 'sala'}
+          screenStyle={tvScreenStyle}
         />
       )}
     </div>
