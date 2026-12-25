@@ -43,6 +43,21 @@ const _fwd = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _mouse = new THREE.Vector2();
 
+type HomeDevicePreferences = { tvPowered: boolean; lightsOn: boolean };
+function readHomeDevicePreferences(): HomeDevicePreferences {
+  try {
+    const raw = localStorage.getItem('sawasdee.home.devices.v1');
+    if (raw) {
+      const saved = JSON.parse(raw) as Partial<HomeDevicePreferences>;
+      return {
+        tvPowered: typeof saved.tvPowered === 'boolean' ? saved.tvPowered : true,
+        lightsOn: typeof saved.lightsOn === 'boolean' ? saved.lightsOn : true,
+      };
+    }
+  } catch { /* Use first-entry defaults when storage is unavailable. */ }
+  return { tvPowered: true, lightsOn: true };
+}
+
 // Maps the TV's local 16:9 rectangle to its four camera-projected corners.
 // A projective homography (not a clipped bounding box) keeps the iframe locked
 // to the physical screen, including foreshortening when viewed from the side.
@@ -106,11 +121,13 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
 
   const [activeRoom, setActiveRoom] = useState<HomeRoomId>('sala');
   const [cameraMode, setCameraMode] = useState<CameraMode>('first');
-  const [lightsOn, setLightsOn] = useState(true);
+  const [lightsOn, setLightsOn] = useState(() => readHomeDevicePreferences().lightsOn);
   const [sofaPosture, setSofaPosture] = useState<'standing' | 'sitting' | 'lying'>('standing');
   const [showSofaMenu, setShowSofaMenu] = useState(false);
   const [tvOpen, setTvOpen] = useState(false);
-  const [tvPowered, setTvPowered] = useState(false);
+  const [tvPowered, setTvPowered] = useState(() => readHomeDevicePreferences().tvPowered);
+  const [alexaStatus, setAlexaStatus] = useState<'idle' | 'listening' | 'unsupported' | 'error'>('idle');
+  const [alexaMessage, setAlexaMessage] = useState('Toca para hablar');
   const tvPoweredRef = useRef(false);
   const tvOverlayRef = useRef<HTMLDivElement | null>(null);
   tvPoweredRef.current = tvPowered;
@@ -142,6 +159,68 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   useEffect(() => {
     handlesRef.current?.updatePlayerAppearance(appearance);
   }, [appearance]);
+
+  // Remember the actual device state between exits and future home visits.
+  useEffect(() => {
+    try {
+      localStorage.setItem('sawasdee.home.devices.v1', JSON.stringify({ tvPowered, lightsOn }));
+    } catch { /* The controls remain usable if storage is disabled. */ }
+  }, [tvPowered, lightsOn]);
+
+  // Alexa is deliberately push-to-talk: the microphone is opened only after a user gesture.
+  useEffect(() => {
+    const listen = () => {
+      if (activeRoomRef.current !== 'sala') {
+        setAlexaMessage('Entra en la sala para usar Alexa');
+        setAlexaStatus('idle');
+        return;
+      }
+      type SpeechResult = { 0: { transcript: string } };
+      type SpeechEvent = { results: ArrayLike<SpeechResult> };
+      type SpeechRecognitionLike = {
+        lang: string; continuous: boolean; interimResults: boolean;
+        onresult: ((event: SpeechEvent) => void) | null;
+        onerror: (() => void) | null; onend: (() => void) | null;
+        start: () => void;
+      };
+      type SpeechConstructor = new () => SpeechRecognitionLike;
+      const speechWindow = window as Window & { SpeechRecognition?: SpeechConstructor; webkitSpeechRecognition?: SpeechConstructor };
+      const Speech = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
+      if (!Speech) {
+        setAlexaStatus('unsupported');
+        setAlexaMessage('El navegador no admite voz. Prueba Chrome.');
+        return;
+      }
+      const recognition = new Speech();
+      recognition.lang = 'es-ES';
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      setAlexaStatus('listening');
+      setAlexaMessage('Te escucho…');
+      recognition.onresult = (event) => {
+        const phrase = String(event.results?.[0]?.[0]?.transcript || '').toLocaleLowerCase('es');
+        const normalized = phrase.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (/\b(apaga|apagar|apagues)\b.*\b(luz|luces)\b|\b(luz|luces)\b.*\b(apaga|apagar)\b/.test(normalized)) {
+          setLightsOn(false); setAlexaMessage('Luces apagadas');
+        } else if (/\b(enciende|encender|prende|prender)\b.*\b(luz|luces)\b|\b(luz|luces)\b.*\b(enciende|prende)\b/.test(normalized)) {
+          setLightsOn(true); setAlexaMessage('Luces encendidas');
+        } else if (/\b(apaga|apagar)\b.*\b(tv|televisor|tele)\b|\b(tv|televisor|tele)\b.*\b(apaga|apagar)\b/.test(normalized)) {
+          setTvOpen(false); setTvPowered(false); setAlexaMessage('Televisor apagado');
+        } else if (/\b(enciende|encender|prende|prender)\b.*\b(tv|televisor|tele)\b|\b(tv|televisor|tele)\b.*\b(enciende|prende)\b/.test(normalized)) {
+          setTvPowered(true); setTvOpen(false); setAlexaMessage('Televisor encendido');
+        } else if (/\b(reproduce|reproducir|pon|poner)\b/.test(normalized) && /\b(tv|televisor|video|youtube)\b/.test(normalized)) {
+          setTvPowered(true); setTvOpen(true); setAlexaMessage('Abriendo reproductor');
+        } else {
+          setAlexaMessage('No entendí el comando: ' + phrase);
+        }
+      };
+      recognition.onerror = () => { setAlexaStatus('error'); setAlexaMessage('No pude escuchar. Revisa el permiso del micrófono.'); };
+      recognition.onend = () => setAlexaStatus((current) => current === 'listening' ? 'idle' : current);
+      try { recognition.start(); } catch { setAlexaStatus('error'); setAlexaMessage('No se pudo iniciar el micrófono.'); }
+    };
+    window.addEventListener('sawasdee:alexa-listen', listen);
+    return () => window.removeEventListener('sawasdee:alexa-listen', listen);
+  }, []);
 
   // A visible 3D laundry bundle follows the avatar's hand in third-person view.
   useEffect(() => {
@@ -657,32 +736,38 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
       if (tvOverlay && tvPoweredRef.current && activeRoomRef.current === 'sala') {
         // Project every rendered frame so camera damping, walking and touch input
         // cannot leave the video lagging behind the 3D television.
-        const screenWidth = kind === 'condo' ? 3.12 : 2.74;
-        const screenHeight = kind === 'condo' ? 1.72 : 1.52;
-        const screenZ = -interior.bounds.maxZ + 0.21;
-        camera.updateMatrixWorld();
-        const corners = [
-          new THREE.Vector3(-screenWidth / 2, 1.92 + screenHeight / 2, screenZ),
-          new THREE.Vector3(screenWidth / 2, 1.92 + screenHeight / 2, screenZ),
-          new THREE.Vector3(screenWidth / 2, 1.92 - screenHeight / 2, screenZ),
-          new THREE.Vector3(-screenWidth / 2, 1.92 - screenHeight / 2, screenZ),
-        ];
+        const screenMesh = interior.tvHitMesh;
+        if (!screenMesh) {
+          tvOverlay.style.display = 'none';
+        } else {
+          // Use the exact mesh that is physically mounted inside the TV frame,
+          // not a second set of guessed dimensions/coordinates.
+          screenMesh.updateWorldMatrix(true, false);
+          camera.updateMatrixWorld();
+          const geometry = screenMesh.geometry;
+          if (!geometry.boundingBox) geometry.computeBoundingBox();
+          const bounds = geometry.boundingBox!;
+          const corners = [
+            new THREE.Vector3(bounds.min.x, bounds.max.y, 0.003),
+            new THREE.Vector3(bounds.max.x, bounds.max.y, 0.003),
+            new THREE.Vector3(bounds.max.x, bounds.min.y, 0.003),
+            new THREE.Vector3(bounds.min.x, bounds.min.y, 0.003),
+          ].map(point => screenMesh.localToWorld(point));
         const rect = container!.getBoundingClientRect();
         const rootRect = container!.parentElement!.getBoundingClientRect();
-        const points = corners.map(point => {
-          point.project(camera);
-          return {
-            x: (point.x * 0.5 + 0.5) * rect.width + rect.left - rootRect.left,
-            y: (-point.y * 0.5 + 0.5) * rect.height + rect.top - rootRect.top,
-            z: point.z,
-          };
-        });
-        const visible = points.every(p => p.z > -1 && p.z < 1) &&
-          points.some(p => p.x >= 0 && p.y >= 0) &&
-          points.some(p => p.x <= rootRect.width && p.y <= rootRect.height);
-        tvOverlay.style.display = visible ? 'block' : 'none';
-        if (visible) {
-          tvOverlay.style.transform = tvProjectiveTransform(points);
+          const points = corners.map(point => {
+            point.project(camera);
+            return {
+              x: (point.x * 0.5 + 0.5) * rect.width + rect.left - rootRect.left,
+              y: (-point.y * 0.5 + 0.5) * rect.height + rect.top - rootRect.top,
+              z: point.z,
+            };
+          });
+          const visible = points.every(p => p.z > -1 && p.z < 1) &&
+            points.some(p => p.x >= 0 && p.y >= 0) &&
+            points.some(p => p.x <= rootRect.width && p.y <= rootRect.height);
+          tvOverlay.style.display = visible ? 'block' : 'none';
+          if (visible) tvOverlay.style.transform = tvProjectiveTransform(points);
         }
       } else if (tvOverlay) {
         tvOverlay.style.display = 'none';
@@ -822,6 +907,12 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
           })}
         </div>
       </div>
+
+      {activeRoom === 'sala' && (alexaStatus !== 'idle' || alexaMessage !== 'Toca para hablar') && (
+        <div role="status" className="fixed bottom-28 left-1/2 z-40 -translate-x-1/2 rounded-full border border-white/35 bg-slate-950/85 px-4 py-2 text-[11px] font-semibold text-white shadow-xl backdrop-blur-xl">
+          {alexaStatus === 'listening' ? '🎙️ Alexa está escuchando…' : alexaMessage}
+        </div>
+      )}
 
       {/* Subtle room title hint */}
       <div className="pointer-events-none fixed bottom-20 left-4 z-20 hidden rounded-full bg-white/90 px-3.5 py-1.5 text-[11px] font-semibold text-slate-800 shadow-sm sm:block">
