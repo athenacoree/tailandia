@@ -359,6 +359,7 @@ export default function App() {
               speedMode={speedMode}
               holdingPhone={phoneOpen}
               onBuyItem={buyStoreItem}
+              onCompleteWork={workShift}
               onGoHome={() => enterHomeRoom(homeState.kind, homeState.title)}
               onExitToCity={exitParkRoom}
             />
