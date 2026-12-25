@@ -5,9 +5,9 @@ export type CameraMode = 'orbit' | 'first';
 export type WalkSpeedMode = 'calm' | 'fast' | 'run';
 
 export const WALK_SPEED_VALUES: Record<WalkSpeedMode, number> = {
-  calm: 1.75,
-  fast: 3.1,
-  run: 4.9,
+  calm: 2.35,
+  fast: 4.25,
+  run: 6.4,
 };
 
 interface SceneControlsHUDProps {
