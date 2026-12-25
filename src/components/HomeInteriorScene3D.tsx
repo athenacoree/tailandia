@@ -627,7 +627,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
         const screenWidth = kind === 'condo' ? 3.12 : 2.74;
         const screenHeight = kind === 'condo' ? 1.72 : 1.52;
         const screenZ = -interior.bounds.maxZ + 0.21;
-        const corners = [
+        camera.updateMatrixWorld();\n        const corners = [
           new THREE.Vector3(-screenWidth / 2, 1.92 + screenHeight / 2, screenZ),
           new THREE.Vector3(screenWidth / 2, 1.92 + screenHeight / 2, screenZ),
           new THREE.Vector3(screenWidth / 2, 1.92 - screenHeight / 2, screenZ),
