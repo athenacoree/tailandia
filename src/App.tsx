@@ -113,7 +113,7 @@ export default function App() {
     kind: 'house',
     title: 'Casa Tropical Moderna',
   });
-  const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
+  const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);\n  const [restaurantOpen, setRestaurantOpen] = useState(false);
   const [focusBuildingId, setFocusBuildingId] = useState<CityBuildingId | null>(null);
   const [showNewLife, setShowNewLife] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
@@ -402,6 +402,40 @@ export default function App() {
           </Suspense>
         )}
       </div>
+
+      {/* Restaurant opens as a compact city-style sheet, keeping the 3D city behind it. */}
+      {restaurantOpen && activeScene === 'city' && (
+        <div
+          className="fixed inset-0 z-30 flex items-end justify-center bg-slate-900/28 pt-14 sm:items-center sm:p-6 sm:pt-16"
+          onClick={() => setRestaurantOpen(false)}
+        >
+          <div
+            className="anim-sheet sheet-shell flex max-h-[calc(100dvh-76px)] w-full max-w-5xl flex-col overflow-hidden rounded-t-3xl sm:max-h-[calc(100dvh-110px)] sm:rounded-3xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-900/6 bg-white/90 px-5 py-3">
+              <div className="min-w-0">
+                <h2 className="truncate text-base font-bold text-slate-900">Krua Siam · Restaurante</h2>
+                <p className="text-xs text-slate-500">Bangkok · Vista 3D del local</p>
+              </div>
+              <button type="button" onClick={() => setRestaurantOpen(false)} aria-label="Cerrar restaurante" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-900/5 text-slate-600 hover:bg-slate-900/10">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="h-[min(72dvh,720px)] min-h-[420px] w-full">
+              <Suspense fallback={<div className="flex h-full items-center justify-center bg-[#F2E7D5] text-sm font-semibold text-[#8B452C]">Abriendo Krua Siam 3D…</div>}>
+                <RestaurantScene3D
+                  key="restaurant-sheet"
+                  currentJobId={state.currentJobId}
+                  appearance={state.appearance}
+                  onCompleteWork={workShift}
+                  onExitToCity={() => setRestaurantOpen(false)}
+                />
+              </Suspense>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* iOS-style floating bubble top HUD with 3-dot quick panel (Clima, Velocidad, Tienda, iPhone 18) */}
       <HeaderBar
