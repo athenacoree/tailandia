@@ -132,6 +132,7 @@ export default function RestaurantScene3D({ currentJobId, appearance, onComplete
 
     const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
     let target:THREE.Vector3|null=null;
+    let pendingTask: string|null=null;
     const onPointer=(event:PointerEvent)=>{
       const rect=renderer.domElement.getBoundingClientRect();
       pointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
@@ -143,13 +144,13 @@ export default function RestaurantScene3D({ currentJobId, appearance, onComplete
         const id=String(obj.userData.taskId);
         if(!activeJob){setNotice('Para trabajar aquí, selecciona primero Cocinero de wok nocturno o Chef de cocina contemporánea en Carrera.');return;}
         if(doneRef.current.includes(id)){setNotice('Esta tarea ya está completada. Busca otra estación.');return;}
-        setDone(current=>[...current,id]);
-        setNotice('Tarea completada: '+String(obj.userData.taskLabel)+'.');
-        obj.scale.set(1.18,1.18,1.18);
+        pendingTask=id;
+        target=new THREE.Vector3(obj.position.x,0,obj.position.z);
+        setNotice('Caminando hacia: '+String(obj.userData.taskHint)+'.');
         return;
       }
       const floorHit=raycaster.intersectObject(floor,false)[0];
-      if(floorHit){target=floorHit.point.clone();target.y=0;target.x=THREE.MathUtils.clamp(target.x,-3.4,3.4);target.z=THREE.MathUtils.clamp(target.z,-2.8,2.8);}
+      if(floorHit){pendingTask=null;target=floorHit.point.clone();target.y=0;target.x=THREE.MathUtils.clamp(target.x,-3.4,3.4);target.z=THREE.MathUtils.clamp(target.z,-2.8,2.8);}
     };
     renderer.domElement.addEventListener('pointerdown',onPointer);
     const keys:Record<string,boolean>={};
@@ -163,7 +164,7 @@ export default function RestaurantScene3D({ currentJobId, appearance, onComplete
       const dx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
       const dz=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
       if(dx||dz){target=null;player.position.x=THREE.MathUtils.clamp(player.position.x+dx*dt*3.0,-3.4,3.4);player.position.z=THREE.MathUtils.clamp(player.position.z+dz*dt*3.0,-2.8,2.8);}
-      else if(target){const delta=target.clone().sub(player.position);delta.y=0;if(delta.length()>0.12){delta.normalize();player.position.addScaledVector(delta,dt*2.7);}else target=null;}
+      else if(target){const delta=target.clone().sub(player.position);delta.y=0;if(delta.length()>0.18){delta.normalize();player.position.addScaledVector(delta,dt*2.7);}else {target=null;if(pendingTask){const id=pendingTask;pendingTask=null;if(!doneRef.current.includes(id)){setDone(current=>current.includes(id)?current:[...current,id]);const task=TASKS.find(item=>item.id===id);setNotice('Tarea completada: '+(task?.label||'estación')+'.');}}}}
       controls.update();renderer.render(scene,camera);raf=requestAnimationFrame(animate);
     };
     animate();
