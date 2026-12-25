@@ -24,10 +24,10 @@ export const SocialView: React.FC<SocialViewProps> = ({
   const [section, setSection] = useState<SocialSection>('people');
   const [invited, setInvited] = useState<string[]>([]);
   const [visitNotes, setVisitNotes] = useState<string[]>([]);
-  const inviteGuest = (name: string) => {
-    if (invited.includes(name)) return;
-    setInvited((current) => [...current, name]);
-    setVisitNotes((current) => [`${name} recibió tu invitación y llegará a tu casa.`, ...current].slice(0, 5));
+  const inviteGuest = (id: string, name: string) => {
+    if (invited.includes(id)) return;
+    setInvited((current) => [...current, id]);
+    setVisitNotes((current) => [`Enviaste una invitación a ${name}.`, ...current].slice(0, 5));
   };
   const welcomeGuest = (name: string) => {
     setVisitNotes((current) => [`Recibiste a ${name}. Puedes charlar, ofrecer algo de comer o salir juntos.`, ...current].slice(0, 5));
