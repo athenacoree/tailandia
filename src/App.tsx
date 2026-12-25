@@ -343,6 +343,7 @@ export default function App() {
               lightingMood={lightingMood}
               speedMode={speedMode}
               baht={state.baht}
+              gameDay={state.day}
               onPerformSpot={performParkSpot}
               onBackToPark={enterParkRoom}
               holdingPhone={phoneOpen}
