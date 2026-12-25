@@ -65,7 +65,7 @@ export const SceneControlsHUD: React.FC<SceneControlsHUDProps> = ({
   return (
     <>
       {/* Top-right compact camera mode bubble (1ª vista ↔ 3ª vista) */}
-      <div className="fixed top-[58px] right-2 z-20 flex flex-col items-end gap-1.5">
+      <div className="fixed top-[58px] right-2 z-40 flex flex-col items-end gap-1.5">
         <button
           type="button"
           onClick={onToggleCameraMode}
@@ -119,7 +119,7 @@ export const SceneControlsHUD: React.FC<SceneControlsHUDProps> = ({
 
       {/* Virtual walking joystick: ONLY visible when in 1ª vista (first-person) & not seated */}
       {cameraMode === 'first' && !ridingLabel && (
-        <div className="fixed bottom-16 left-3 z-20 flex flex-col items-center gap-1 select-none">
+        <div className="fixed bottom-16 left-3 z-40 flex flex-col items-center gap-1 select-none">
           <div
             ref={padRef}
             onPointerDown={(e) => {

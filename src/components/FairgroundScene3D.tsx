@@ -28,6 +28,7 @@ interface FairgroundScene3DProps {
   lightingMood: LightingMood;
   speedMode?: WalkSpeedMode;
   baht: number;
+  gameDay?: number;
   onPerformSpot: (spot: FairgroundSpotMeta) => void;
   onBackToPark: () => void;
   holdingPhone?: boolean;
@@ -45,11 +46,42 @@ const _fwd = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _mouse = new THREE.Vector2();
 
+const NIGHT_SHOWS = [
+  { title: 'Lluvia de estrellas', subtitle: 'Una lluvia luminosa cruza el cielo esta noche.' },
+  { title: 'Aurora boreal', subtitle: 'Cintas de luz verde y violeta bailan sobre la feria.' },
+  { title: 'Fuegos artificiales', subtitle: 'Figuras brillantes iluminan el horizonte.' },
+] as const;
+
+const NightSpectacle: React.FC<{ kind: number }> = ({ kind }) => {
+  const show = NIGHT_SHOWS[kind % NIGHT_SHOWS.length];
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[15] overflow-hidden" aria-live="polite">
+      <style>{`
+        @keyframes night-fall { from { transform:translate3d(8vw,-12vh,0) rotate(18deg);opacity:0 } 12% {opacity:1} to {transform:translate3d(-28vw,110vh,0) rotate(18deg);opacity:0} }
+        @keyframes aurora-wave { 0%,100% {transform:translateX(-8%) skewY(-7deg);opacity:.28} 50% {transform:translateX(8%) skewY(7deg);opacity:.72} }
+        @keyframes firework-pop { 0% {transform:scale(.08);opacity:0} 18% {opacity:1} 100% {transform:scale(1.7);opacity:0} }
+        .night-streak {position:absolute;top:-8%;width:2px;height:95px;background:linear-gradient(transparent,#fff,#b9e7ff,transparent);filter:drop-shadow(0 0 5px #b9e7ff);animation:night-fall 3.8s linear infinite}
+        .aurora-ribbon {position:absolute;inset:8% -15% auto;height:32vh;border-radius:50%;filter:blur(28px);background:linear-gradient(90deg,transparent,#36e5a0aa,#7d74ff99,#36e5a088,transparent);animation:aurora-wave 7s ease-in-out infinite}
+        .firework-burst {position:absolute;width:110px;height:110px;border-radius:50%;border:2px dotted #ffe8a3;box-shadow:0 0 18px #ffd36a,inset 0 0 20px #ffb84d;animation:firework-pop 2.4s ease-out infinite}
+      `}</style>
+      {kind % 3 === 0 ? Array.from({length:18},(_,i)=><i key={i} className="night-streak" style={{left:`${(i*17+9)%100}%`,animationDelay:`${(i%6)*.62}s`,animationDuration:`${3.2+(i%4)*.55}s`}}/>) :
+       kind % 3 === 1 ? <><i className="aurora-ribbon" style={{top:'10%'}}/><i className="aurora-ribbon" style={{top:'24%',animationDelay:'-3s',filter:'blur(38px)',opacity:.45}}/></> :
+       <>{[0,1,2,3,4].map((n)=><i key={n} className="firework-burst" style={{left:`${12+n*18}%`,top:`${18+(n%2)*19}%`,animationDelay:`${n*.48}s`}}/>)}</>}
+      <div className="absolute top-24 left-1/2 -translate-x-1/2 rounded-full border border-white/20 bg-slate-950/45 px-4 py-2 text-center text-white shadow-lg backdrop-blur-sm">
+        <div className="text-[10px] font-bold uppercase tracking-[.18em] text-amber-200">Espectáculo nocturno</div>
+        <div className="text-sm font-semibold">{show.title}</div>
+        <div className="text-[10px] text-white/75">{show.subtitle}</div>
+      </div>
+    </div>
+  );
+};
+
 export const FairgroundScene3D: React.FC<FairgroundScene3DProps> = ({
   appearance,
   lightingMood,
   speedMode = 'fast',
   baht,
+  gameDay = 1,
   onPerformSpot,
   onBackToPark,
   holdingPhone = false,
@@ -760,6 +792,8 @@ export const FairgroundScene3D: React.FC<FairgroundScene3DProps> = ({
   return (
     <div className="relative h-full w-full overflow-hidden">
       <div ref={mountRef} className="h-full w-full touch-none" />
+
+      {activeRide === 'ferris' && lightingMood === 'night' && <NightSpectacle kind={Math.max(0, gameDay - 1) % 3} />}
 
       {/* Back to Park button */}
       <div className="fixed top-[68px] left-3 z-20 flex items-center gap-2">

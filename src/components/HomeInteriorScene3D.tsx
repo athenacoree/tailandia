@@ -753,6 +753,30 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
             new THREE.Vector3(bounds.max.x, bounds.min.y, 0.003),
             new THREE.Vector3(bounds.min.x, bounds.min.y, 0.003),
           ].map(point => screenMesh.localToWorld(point));
+        // The iframe is a DOM layer, so WebGL depth testing cannot hide it
+        // behind 3D props. Raycast five points on the TV face to respect occlusion.
+        const localBounds = geometry.boundingBox!;
+        const sampleOffsets = [
+          [0, 0],
+          [localBounds.min.x * 0.55, localBounds.max.y * 0.55],
+          [localBounds.max.x * 0.55, localBounds.max.y * 0.55],
+          [localBounds.min.x * 0.55, localBounds.min.y * 0.55],
+          [localBounds.max.x * 0.55, localBounds.min.y * 0.55],
+        ] as const;
+        const cameraWorld = camera.getWorldPosition(new THREE.Vector3());
+        let clearSamples = 0;
+        for (const [sx, sy] of sampleOffsets) {
+          const samplePoint = screenMesh.localToWorld(new THREE.Vector3(sx, sy, 0.003));
+          const rayDirection = samplePoint.clone().sub(cameraWorld);
+          const screenDistance = rayDirection.length();
+          rayDirection.normalize();
+          raycaster.set(cameraWorld, rayDirection);
+          raycaster.far = Math.max(0, screenDistance - 0.025);
+          if (raycaster.intersectObjects(scene.children, true).length === 0) clearSamples++;
+        }
+        raycaster.far = Infinity;
+        const isOccluded = clearSamples < 3;
+
         const rect = container!.getBoundingClientRect();
         const rootRect = container!.parentElement!.getBoundingClientRect();
           const points = corners.map(point => {
@@ -763,7 +787,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
               z: point.z,
             };
           });
-          const visible = points.every(p => p.z > -1 && p.z < 1) &&
+          const visible = !isOccluded && points.every(p => p.z > -1 && p.z < 1) &&
             points.some(p => p.x >= 0 && p.y >= 0) &&
             points.some(p => p.x <= rootRect.width && p.y <= rootRect.height);
           tvOverlay.style.display = visible ? 'block' : 'none';
