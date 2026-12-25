@@ -11,32 +11,25 @@ export interface YouTubeChannelItem {
 
 export const YOUTUBE_PLAYLIST: YouTubeChannelItem[] = [
   {
-    id: 'yt_1',
-    videoId: 'jfKfPfyJRdk',
-    title: 'Lo-Fi Radio 24/7 (Chill Study)',
-    artist: 'Lofi Girl',
-    tag: 'En vivo',
+    id: 'yt_artist_1',
+    videoId: 'JGwWNGJdvx8',
+    title: 'Shape of You · Official Music Video',
+    artist: 'Ed Sheeran',
+    tag: 'Música',
   },
   {
-    id: 'yt_2',
-    videoId: 'M7lc1UVf-VE',
-    title: 'Sesión Visual Demo HD',
-    artist: 'YouTube Showcase',
-    tag: 'HD',
+    id: 'yt_artist_2',
+    videoId: 'IHNzOHi8sJs',
+    title: 'DDU-DU DDU-DU · Official Music Video',
+    artist: 'BLACKPINK',
+    tag: 'K-pop',
   },
   {
-    id: 'yt_3',
-    videoId: '4xDzrJKXOOY',
-    title: 'Synthwave Radio · Noche en la Ciudad',
-    artist: 'Lofi Synthwave',
-    tag: 'Ciudad',
-  },
-  {
-    id: 'yt_4',
-    videoId: '5qap5aO4i9A',
-    title: 'Beats Suaves para el Apartamento',
-    artist: 'Chillhop Music',
-    tag: 'Relax',
+    id: 'yt_film_1',
+    videoId: 'Way9Dexny3w',
+    title: 'Dune: Part Two · Official Trailer',
+    artist: 'Warner Bros. Pictures',
+    tag: 'Cine',
   },
 ];
 
