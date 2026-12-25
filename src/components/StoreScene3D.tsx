@@ -23,6 +23,7 @@ import {
 interface StoreScene3DProps {
   appearance: CharacterAppearance;
   baht: number;
+  currentJobId: string | null;
   ownedAssetIds: string[];
   speedMode?: WalkSpeedMode;
   holdingPhone?: boolean;
@@ -40,6 +41,7 @@ const _mouse = new THREE.Vector2();
 export const StoreScene3D: React.FC<StoreScene3DProps> = ({
   appearance,
   baht,
+  currentJobId,
   ownedAssetIds,
   speedMode = 'fast',
   holdingPhone = false,
@@ -556,6 +558,7 @@ export const StoreScene3D: React.FC<StoreScene3DProps> = ({
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#0B6E69]">Trabajo local · Bangkok</p>
                 <h3 className="mt-1 text-lg font-bold text-slate-900">Turno en la tienda</h3>
                 <p className="mt-1 text-xs text-slate-500">Completa las tareas del mostrador para cerrar tu turno y cobrar tu salario.</p>
+                {currentJobId !== 'shop_assistant' && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">Primero selecciona «Dependiente de tienda de barrio» en Carrera para trabajar aquí.</p>}
               </div>
               <button type="button" onClick={() => setWorkOpen(false)} className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">Cerrar</button>
             </div>
@@ -579,7 +582,7 @@ export const StoreScene3D: React.FC<StoreScene3DProps> = ({
                 );
               })}
             </div>
-            <button type="button" disabled={workTasks.length !== 3} onClick={() => { setWorkOpen(false); setWorkTasks([]); onCompleteWork(); }}
+            <button type="button" disabled={workTasks.length !== 3 || currentJobId !== 'shop_assistant'} onClick={() => { setWorkOpen(false); setWorkTasks([]); onCompleteWork(); }}
               className="mt-4 w-full rounded-full bg-[#0B6E69] px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:bg-slate-300">
               Completar turno y cobrar
             </button>
