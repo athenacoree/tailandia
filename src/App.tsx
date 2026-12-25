@@ -18,6 +18,7 @@ const ParkScene3D = lazy(() => import('./components/ParkScene3D'));
 const FairgroundScene3D = lazy(() => import('./components/FairgroundScene3D'));
 const HomeInteriorScene3D = lazy(() => import('./components/HomeInteriorScene3D'));
 const StoreScene3D = lazy(() => import('./components/StoreScene3D'));
+const RestaurantScene3D = lazy(() => import('./components/RestaurantScene3D'));
 
 // Lazy-loaded UI views, modals & phone so only what you open downloads
 const OverviewView = lazy(() =>
@@ -107,7 +108,7 @@ export default function App() {
   } = useGameStore();
 
   // Always spawn inside the user's home on initial world load!
-  const [activeScene, setActiveScene] = useState<'city' | 'park' | 'fairground' | 'home' | 'store'>('home');
+  const [activeScene, setActiveScene] = useState<'city' | 'park' | 'fairground' | 'home' | 'store' | 'restaurant'>('home');
   const [homeState, setHomeState] = useState<{ kind: 'house' | 'condo'; title: string }>({
     kind: 'house',
     title: 'Casa Tropical Moderna',
@@ -159,6 +160,11 @@ export default function App() {
 
   const handleSelectBuilding = (building: CityBuildingMeta) => {
     setFocusBuildingId(building.id);
+    if (building.actionTarget === 'enter_restaurant') {
+      setActiveSheet(null);
+      setActiveScene('restaurant');
+      return;
+    }
     if (building.actionTarget === 'enter_park') {
       enterParkRoom();
       return;
@@ -341,6 +347,16 @@ export default function App() {
               holdingPhone={phoneOpen}
               policeDispatchId={policeDispatchId}
               policeDismissId={policeDismissId}
+            />
+          </Suspense>
+        ) : activeScene === 'restaurant' ? (
+          <Suspense fallback={<div className="flex h-full w-full items-center justify-center bg-[#F2E7D5] text-sm font-semibold text-[#8B452C]">Abriendo Krua Siam 3D…</div>}>
+            <RestaurantScene3D
+              key="restaurant-room"
+              currentJobId={state.currentJobId}
+              appearance={state.appearance}
+              onCompleteWork={workShift}
+              onExitToCity={exitParkRoom}
             />
           </Suspense>
         ) : activeScene === 'store' ? (
