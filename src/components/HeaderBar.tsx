@@ -57,6 +57,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onOpenPhone,
   onOpenStore,
   phoneActive = false,
+  isHomeScene = false,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
 
