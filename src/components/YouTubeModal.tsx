@@ -1,4 +1,4 @@
-import React, { CSSProperties, useState } from 'react';
+import React, { useState } from 'react';
 import { ExternalLink, Play, Tv, X } from 'lucide-react';
 
 export interface YouTubeChannelItem {
@@ -28,10 +28,10 @@ interface YouTubeTvModalProps {
   onClose: () => void;
   onPowerOff?: () => void;
   screenMode?: boolean;
-  screenStyle?: CSSProperties;
+  screenElementRef?: React.RefObject<HTMLDivElement | null>;
 }
 
-export const YouTubeTvModal: React.FC<YouTubeTvModalProps> = ({ title, open, onClose, onPowerOff, screenMode = false, screenStyle }) => {
+export const YouTubeTvModal: React.FC<YouTubeTvModalProps> = ({ title, open, onClose, onPowerOff, screenMode = false, screenElementRef }) => {
   const [selected, setSelected] = useState<YouTubeChannelItem>(YOUTUBE_PLAYLIST[0]);
   const [customInput, setCustomInput] = useState('');
   const [activeVideoId, setActiveVideoId] = useState<string>(YOUTUBE_PLAYLIST[0].videoId);
@@ -48,8 +48,8 @@ export const YouTubeTvModal: React.FC<YouTubeTvModalProps> = ({ title, open, onC
   return (
     <>
       {/* This single iframe remains mounted while the channel selector opens and closes. */}
-      <div style={screenMode ? screenStyle : undefined} className={screenMode
-        ? "pointer-events-auto absolute z-30 overflow-hidden rounded-[3px] border-[3px] border-slate-950 bg-black text-white shadow-[0_8px_24px_rgba(0,0,0,0.65)]"
+      <div ref={screenMode ? screenElementRef : undefined} style={screenMode ? { display: 'none', position: 'absolute', left: 0, top: 0, width: 1000, height: 562.5, transformOrigin: '0 0', willChange: 'transform' } : undefined} className={screenMode
+        ? "pointer-events-auto absolute z-30 overflow-hidden bg-black text-white"
         : "fixed bottom-5 right-4 z-40 w-56 overflow-hidden rounded-2xl border border-white/20 bg-slate-950 text-white shadow-2xl"}>
         <div className={screenMode ? "absolute right-1 top-1 z-10 flex items-center gap-1 opacity-90" : "flex items-center justify-between px-3 py-2"}>
           <span className={screenMode ? "sr-only" : "text-[10px] font-bold"}>TV encendida · {selected.title}</span>
