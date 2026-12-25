@@ -254,8 +254,8 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       const dx = e.clientX - lastLook.x;
       const dy = e.clientY - lastLook.y;
       lastLook = { x: e.clientX, y: e.clientY };
-      fpYawRef.current -= dx * 0.0055;
-      fpPitchRef.current = THREE.MathUtils.clamp(fpPitchRef.current - dy * 0.0045, -0.42, 0.72);
+      fpYawRef.current -= dx * 0.0075;
+      fpPitchRef.current = THREE.MathUtils.clamp(fpPitchRef.current - dy * 0.0060, -0.42, 0.72);
     };
 
     const onPointerUp = (e: PointerEvent) => {
