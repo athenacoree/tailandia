@@ -199,16 +199,16 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
       setAlexaMessage('Te escucho…');
       recognition.onresult = (event) => {
         const phrase = String(event.results?.[0]?.[0]?.transcript || '').toLocaleLowerCase('es');
-        const normalized = phrase.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
-        if (/\\b(apaga|apagar|apagues)\\b.*\\b(luz|luces)\\b|\\b(luz|luces)\\b.*\\b(apaga|apagar)\\b/.test(normalized)) {
+        const normalized = phrase.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (/\b(apaga|apagar|apagues)\b.*\b(luz|luces)\b|\b(luz|luces)\b.*\b(apaga|apagar)\b/.test(normalized)) {
           setLightsOn(false); setAlexaMessage('Luces apagadas');
-        } else if (/\\b(enciende|encender|prende|prender)\\b.*\\b(luz|luces)\\b|\\b(luz|luces)\\b.*\\b(enciende|prende)\\b/.test(normalized)) {
+        } else if (/\b(enciende|encender|prende|prender)\b.*\b(luz|luces)\b|\b(luz|luces)\b.*\b(enciende|prende)\b/.test(normalized)) {
           setLightsOn(true); setAlexaMessage('Luces encendidas');
-        } else if (/\\b(apaga|apagar)\\b.*\\b(tv|televisor|tele)\\b|\\b(tv|televisor|tele)\\b.*\\b(apaga|apagar)\\b/.test(normalized)) {
+        } else if (/\b(apaga|apagar)\b.*\b(tv|televisor|tele)\b|\b(tv|televisor|tele)\b.*\b(apaga|apagar)\b/.test(normalized)) {
           setTvOpen(false); setTvPowered(false); setAlexaMessage('Televisor apagado');
-        } else if (/\\b(enciende|encender|prende|prender)\\b.*\\b(tv|televisor|tele)\\b|\\b(tv|televisor|tele)\\b.*\\b(enciende|prende)\\b/.test(normalized)) {
+        } else if (/\b(enciende|encender|prende|prender)\b.*\b(tv|televisor|tele)\b|\b(tv|televisor|tele)\b.*\b(enciende|prende)\b/.test(normalized)) {
           setTvPowered(true); setTvOpen(false); setAlexaMessage('Televisor encendido');
-        } else if (/\\b(reproduce|reproducir|pon|poner)\\b/.test(normalized) && /\\b(tv|televisor|video|youtube)\\b/.test(normalized)) {
+        } else if (/\b(reproduce|reproducir|pon|poner)\b/.test(normalized) && /\b(tv|televisor|video|youtube)\b/.test(normalized)) {
           setTvPowered(true); setTvOpen(true); setAlexaMessage('Abriendo reproductor');
         } else {
           setAlexaMessage('No entendí el comando: ' + phrase);
@@ -908,7 +908,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
         </div>
       </div>
 
-      {activeRoom === 'sala' && alexaStatus !== 'idle' && (
+      {activeRoom === 'sala' && (alexaStatus !== 'idle' || alexaMessage !== 'Toca para hablar') && (
         <div role="status" className="fixed bottom-28 left-1/2 z-40 -translate-x-1/2 rounded-full border border-white/35 bg-slate-950/85 px-4 py-2 text-[11px] font-semibold text-white shadow-xl backdrop-blur-xl">
           {alexaStatus === 'listening' ? '🎙️ Alexa está escuchando…' : alexaMessage}
         </div>
