@@ -209,7 +209,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
     let rippleLife = 0;
 
     const camera = new THREE.PerspectiveCamera(
-      52,
+      66,
       container.clientWidth / Math.max(1, container.clientHeight),
       0.12,
       40
