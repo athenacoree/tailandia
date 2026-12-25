@@ -306,8 +306,53 @@ export function buildHomeInterior(
   let tvHitMesh: THREE.Mesh | null = null;
   const sofaAnchor = { x: 0, z: 0.92 };
 
-  // Photorealistic white marble floor tiles with black speckles & veins across ALL rooms
-  const floorTex = createSeamlessPhotoTexture(marbleFloorImg, 4, 3, '#F2F4F7', 'marble');
+  // Distinct procedural ceramic floors per room: varied tile geometry, dark and warm palettes.
+  const floorCanvas = document.createElement('canvas');
+  floorCanvas.width = 512;
+  floorCanvas.height = 512;
+  const floorCtx = floorCanvas.getContext('2d')!;
+  const floorPalettes: Record<HomeRoomId, { base: string; grout: string; tile: string }> = {
+    sala: { base: '#17191D', grout: '#77736B', tile: '#292C31' },
+    cuarto: { base: '#C5A85A', grout: '#8B743D', tile: '#E0C77E' },
+    cocina: { base: '#1D2024', grout: '#B9A34D', tile: '#D8BC59' },
+    comedor: { base: '#D2B66D', grout: '#8E7848', tile: '#E5D39A' },
+    bano: { base: '#D8DDE0', grout: '#89949A', tile: '#F1F3F4' },
+  };
+  const floorPalette = floorPalettes[roomId];
+  floorCtx.fillStyle = floorPalette.base;
+  floorCtx.fillRect(0, 0, 512, 512);
+  const tileSize = roomId === 'cuarto' ? 128 : roomId === 'bano' ? 64 : 96;
+  for (let row = -1; row < 512 / tileSize + 1; row++) {
+    for (let col = -1; col < 512 / tileSize + 1; col++) {
+      const x = col * tileSize + (roomId === 'comedor' && row % 2 ? tileSize / 2 : 0);
+      const y = row * tileSize;
+      floorCtx.fillStyle = (row + col) % 2 === 0 ? floorPalette.tile : floorPalette.base;
+      if (roomId === 'cuarto') {
+        floorCtx.save();
+        floorCtx.translate(x + tileSize / 2, y + tileSize / 2);
+        floorCtx.rotate(Math.PI / 4);
+        floorCtx.fillRect(-tileSize * 0.34, -tileSize * 0.34, tileSize * 0.68, tileSize * 0.68);
+        floorCtx.restore();
+      } else {
+        floorCtx.fillRect(x + 2, y + 2, tileSize - 4, tileSize - 4);
+      }
+      floorCtx.strokeStyle = floorPalette.grout;
+      floorCtx.lineWidth = 3;
+      floorCtx.strokeRect(x + 1, y + 1, tileSize - 2, tileSize - 2);
+      floorCtx.strokeStyle = 'rgba(255,255,255,0.13)';
+      floorCtx.lineWidth = 1;
+      floorCtx.beginPath();
+      floorCtx.moveTo(x + 5, y + 5);
+      floorCtx.lineTo(x + tileSize - 5, y + 5);
+      floorCtx.stroke();
+    }
+  }
+  const floorTex = new THREE.CanvasTexture(floorCanvas);
+  floorTex.wrapS = THREE.RepeatWrapping;
+  floorTex.wrapT = THREE.RepeatWrapping;
+  floorTex.repeat.set(4, 3);
+  floorTex.colorSpace = THREE.SRGBColorSpace;
+  floorTex.anisotropy = 4;
   textures.push(floorTex);
   const groundMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(roomW, roomD),
@@ -551,17 +596,44 @@ export function buildHomeInterior(
       new THREE.BoxGeometry(w + 0.18, h + 0.18, 0.08),
       makeMat('#1E293B', 0.35, 0.45)
     );
+    // Exterior view layer: skyline, tropical greenery and daylight visible through the window.
+    const outside = new THREE.Group();
+    const sky = new THREE.Mesh(
+      new THREE.PlaneGeometry(w - 0.12, h - 0.12),
+      new THREE.MeshBasicMaterial({ color: isCondo ? '#91C7E8' : '#8CC9B0' })
+    );
+    sky.position.z = 0.018;
+    outside.add(sky);
+    const horizon = new THREE.Mesh(
+      new THREE.BoxGeometry(w - 0.16, 0.34, 0.035),
+      new THREE.MeshBasicMaterial({ color: isCondo ? '#536D83' : '#426B50' })
+    );
+    horizon.position.set(0, -h * 0.31, 0.045);
+    outside.add(horizon);
+    for (let i = 0; i < 5; i++) {
+      const bw = 0.28 + (i % 3) * 0.22;
+      const building = new THREE.Mesh(
+        new THREE.BoxGeometry(bw, 0.65 + (i % 3) * 0.24, 0.06),
+        new THREE.MeshBasicMaterial({ color: isCondo ? ['#8EA6B7', '#647D91', '#B6C5CC'][i % 3] : ['#477D59', '#67966A', '#315F49'][i % 3] })
+      );
+      building.position.set(-w * 0.39 + i * w * 0.19, -0.02 + (i % 2) * 0.08, 0.06);
+      outside.add(building);
+    }
     const pane = new THREE.Mesh(
       new THREE.PlaneGeometry(w, h),
-      makeMat(isCondo ? '#BAE6FD' : '#DCFCE7', 0.15, 0.1, {
-        emissive: isCondo ? '#7DD3FC' : '#A7F3D0',
-        emissiveIntensity: 0.45,
+      new THREE.MeshPhysicalMaterial({
+        color: '#DCECF1',
+        transparent: true,
+        opacity: 0.12,
+        roughness: 0.12,
+        metalness: 0.08,
+        transmission: 0.12,
       })
     );
-    pane.position.z = 0.055;
+    pane.position.z = 0.085;
     const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.06, h, 0.09), makeMat('#1E293B', 0.35, 0.4));
     mullion.position.z = 0.04;
-    winGrp.add(frame, pane, mullion);
+    winGrp.add(outside, frame, pane, mullion);
     if (wall === 'right') {
       winGrp.position.set(roomW / 2 - 0.06, 1.98, offset);
       winGrp.rotation.y = -Math.PI / 2;
@@ -1340,9 +1412,9 @@ export function buildHomeInterior(
   root.add(player.group);
 
   const setLightsOn = (on: boolean) => {
-    roomPointLight.intensity = on ? 18 : 0.6;
+    roomPointLight.intensity = on ? 18 : 0;
     lampEmissiveMats.forEach((m) => {
-      m.emissiveIntensity = on ? 1.05 : 0.04;
+      m.emissiveIntensity = on ? 1.05 : 0;
     });
     switchPaddles.forEach((p) => {
       p.rotation.x = on ? -0.22 : 0.22;
