@@ -198,7 +198,8 @@ export default function RestaurantScene3D({ currentJobId, appearance, onComplete
       const dz=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
       if(dx||dz){target=null;player.group.position.x=THREE.MathUtils.clamp(player.group.position.x+dx*dt*3.0,-3.4,3.4);player.group.position.z=THREE.MathUtils.clamp(player.group.position.z+dz*dt*3.0,-2.8,2.8);player.group.rotation.y=Math.atan2(dx,dz);animateCharacterWalk(player,dt,3.0);}
       else if(target){const delta=target.clone().sub(player.group.position);delta.y=0;if(delta.length()>0.18){delta.normalize();player.group.position.addScaledVector(delta,dt*2.7);player.group.rotation.y=Math.atan2(delta.x,delta.z);animateCharacterWalk(player,dt,2.7);}else {target=null;animateCharacterIdle(player,now/1000,dt);if(pendingTask){const id=pendingTask;pendingTask=null;if(!doneRef.current.includes(id)){setDone(current=>current.includes(id)?current:[...current,id]);const task=TASKS.find(item=>item.id===id);setNotice('Tarea completada: '+(task?.label||'estación')+'.');}}}}
-      if(!dx&&!dz&&!target)animateCharacterIdle(player,now/1000,dt);\n      controls.update();renderer.render(scene,camera);raf=requestAnimationFrame(animate);
+      if(!dx&&!dz&&!target)animateCharacterIdle(player,now/1000,dt);
+      controls.update();renderer.render(scene,camera);raf=requestAnimationFrame(animate);
     };
     animate();
     const resize=()=>{if(!host)return;camera.aspect=host.clientWidth/Math.max(1,host.clientHeight);camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight);};
