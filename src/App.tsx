@@ -355,6 +355,7 @@ export default function App() {
               key="store-room"
               appearance={state.appearance}
               baht={state.baht}
+              currentJobId={state.currentJobId}
               ownedAssetIds={state.ownedAssetIds}
               speedMode={speedMode}
               holdingPhone={phoneOpen}
