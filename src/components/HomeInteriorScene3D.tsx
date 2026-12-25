@@ -82,6 +82,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   const [bathAction, setBathAction] = useState<'shower' | 'tub' | null>(null);
   const [laundryCount, setLaundryCount] = useState(0);
   const [holdingLaundry, setHoldingLaundry] = useState(false);
+  const [showWindowView, setShowWindowView] = useState(false);
 
   const lightsOnRef = useRef(lightsOn);
   const sofaPostureRef = useRef(sofaPosture);
@@ -248,6 +249,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
       ...interior.switchHitMeshes,
       ...interior.bathHitMeshes,
       ...interior.laundryHitMeshes,
+      ...interior.windowHitMeshes,
     ];
     if (interior.tvHitMesh) clickable.push(interior.tvHitMesh);
 
@@ -285,6 +287,10 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
         }
         if (obj.userData.interact === 'tv') {
           setTvOpen(true);
+          return;
+        }
+        if (obj.userData.interact === 'window') {
+          setShowWindowView(true);
           return;
         }
         if (obj.userData.bathAction === 'shower' || obj.userData.bathAction === 'tub') {
@@ -802,6 +808,23 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
         </div>
       )}
 
+      {showWindowView && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/60 p-4" onClick={() => setShowWindowView(false)}>
+          <section className="w-full max-w-xl overflow-hidden rounded-[28px] border border-white/30 bg-slate-900/90 text-white shadow-2xl backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="relative h-64 overflow-hidden bg-gradient-to-b from-sky-400 via-sky-200 to-emerald-700">
+              <div className="absolute inset-x-0 bottom-0 flex h-4/5 items-end justify-around">
+                {Array.from({length:9},(_,i)=><div key={i} className="relative w-[9%] rounded-t-md bg-slate-600/80" style={{height:`${35+(i*37)%60}%`}}><div className="absolute inset-2 grid grid-cols-2 gap-1 opacity-60">{Array.from({length:8},(_,j)=><i key={j} className="bg-amber-100/70"/>)}</div></div>)}
+              </div>
+              <div className="absolute bottom-0 h-8 w-full bg-emerald-900/60"/>
+              <span className="absolute left-4 top-4 rounded-full bg-slate-950/45 px-3 py-1 text-[10px] font-bold uppercase tracking-widest">Vista desde casa · Tailandia</span>
+            </div>
+            <div className="flex items-center justify-between p-4">
+              <div><b className="block text-sm">Exterior de tu hogar</b><span className="text-xs text-slate-300">Toca fuera para volver a la habitación.</span></div>
+              <button onClick={() => setShowWindowView(false)} className="rounded-full bg-white/10 px-4 py-2 text-xs font-bold">Volver</button>
+            </div>
+          </section>
+        </div>
+      )}
       {bathAction && activeRoom === 'bano' && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/55 p-4" onClick={() => setBathAction(null)}>
           <section className="w-full max-w-sm rounded-[28px] border border-white/20 bg-slate-900/90 p-5 text-white shadow-2xl backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
