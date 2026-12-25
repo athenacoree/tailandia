@@ -10,6 +10,16 @@ import {
 
 export const JOBS: JobInfo[] = [
   {
+    id: 'shop_assistant',
+    title: 'Dependiente de tienda de barrio',
+    sector: 'Comercio',
+    dailyPay: 620,
+    energyCost: 18,
+    sanukDelta: 3,
+    reputationGain: 2,
+    locationHint: 'Minimart / tienda local',
+  },
+  {
     id: 'barista',
     title: 'Barista en cafetería urbana',
     sector: 'Hospitalidad',
