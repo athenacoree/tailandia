@@ -527,6 +527,16 @@ export const CITY_BUILDINGS: CityBuildingMeta[] = [
     actionTarget: 'police',
   },
   {
+    id: 'restaurant',
+    name: 'ครัวสยาม · Krua Siam',
+    shortLabel: 'Restaurante',
+    districtNote: 'Distrito gastronómico',
+    description: 'Restaurante tailandés con cocina abierta, mesas y turnos de trabajo.',
+    position: { x: 16.8, z: -7.0 },
+    footprint: { w: 4.4, d: 3.6, h: 3.4 },
+    actionTarget: 'enter_restaurant',
+  },
+  {
     id: 'park',
     name: 'Parque Lumpini 3D',
     shortLabel: 'Entrar Parque',
