@@ -521,6 +521,7 @@ export default function App() {
                   onBuyHome={buyNeighborhoodHome}
                   onEnterPark={enterParkRoom}
                   onEnterHome={enterHomeRoom}
+                  onWorkShift={workShift}
                 />
               )}
 
