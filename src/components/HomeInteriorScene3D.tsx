@@ -633,7 +633,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
           new THREE.Vector3(screenWidth / 2, 1.92 - screenHeight / 2, screenZ),
           new THREE.Vector3(-screenWidth / 2, 1.92 - screenHeight / 2, screenZ),
         ];
-        const rect = container.getBoundingClientRect();
+        const rect = container!.getBoundingClientRect();
         const points = corners.map(point => {
           point.project(camera);
           return { x: (point.x * 0.5 + 0.5) * rect.width, y: (-point.y * 0.5 + 0.5) * rect.height, z: point.z };
