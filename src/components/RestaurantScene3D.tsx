@@ -22,6 +22,8 @@ export default function RestaurantScene3D({ currentJobId, appearance, onComplete
   const [done, setDone] = useState<string[]>([]);
   const [notice, setNotice] = useState('Explora Krua Siam y acércate a las estaciones para interactuar.');
   const [paid, setPaid] = useState(false);
+  const [floorPattern, setFloorPattern] = useState<'checker'|'marble'|'wood'|'hex'|'terracotta'>('checker');
+  const [floorPalette, setFloorPalette] = useState<'bw'|'charcoal'|'cream'|'warm'>('bw');
   const activeJob = currentJobId === 'street_cook' || currentJobId === 'chef_signature';
   const doneRef = useRef(done);
   doneRef.current = done;
@@ -68,7 +70,30 @@ export default function RestaurantScene3D({ currentJobId, appearance, onComplete
 
     const mat = (color: string, roughness=0.78, metalness=0.02) => new THREE.MeshStandardMaterial({color,roughness,metalness});
     const wood = mat('#65412D'), dark = mat('#38291F'), cream = mat('#F4E8D4'), terracotta = mat('#B85C38'), tile = mat('#C8A987');
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(8,0.18,7),tile);
+
+    const floorCanvas=document.createElement('canvas'); floorCanvas.width=512; floorCanvas.height=512;
+    const floorCtx=floorCanvas.getContext('2d');
+    const palettes={bw:['#F7F7F4','#17191D'],charcoal:['#34383D','#777D83'],cream:['#F1E6D2','#C8B99F'],warm:['#B85C38','#E6B77A']};
+    const [floorA,floorB]=palettes[floorPalette];
+    if(floorCtx){
+      floorCtx.fillStyle=floorA;floorCtx.fillRect(0,0,512,512);
+      if(floorPattern==='checker'){
+        for(let y=0;y<8;y++)for(let x=0;x<8;x++)if((x+y)%2===0){floorCtx.fillStyle=floorB;floorCtx.fillRect(x*64,y*64,64,64);}
+      }else if(floorPattern==='wood'){
+        for(let y=0;y<8;y++){floorCtx.fillStyle=y%2?floorB:floorA;floorCtx.fillRect(0,y*64,512,60);floorCtx.strokeStyle='#46372B';floorCtx.lineWidth=3;floorCtx.strokeRect(0,y*64,512,60);for(let x=(y%2)*64;x<512;x+=128){floorCtx.beginPath();floorCtx.moveTo(x,y*64);floorCtx.lineTo(x,y*64+60);floorCtx.stroke();}}
+      }else if(floorPattern==='hex'){
+        const s=42;for(let y=-1;y<14;y++)for(let x=-1;x<14;x++){const px=x*s*1.5+(y%2)*s*.75,py=y*s*1.73;floorCtx.beginPath();for(let k=0;k<6;k++){const ang=Math.PI/3*k,xx=px+Math.cos(ang)*s*.72,yy=py+Math.sin(ang)*s*.72;k?floorCtx.lineTo(xx,yy):floorCtx.moveTo(xx,yy);}floorCtx.closePath();floorCtx.fillStyle=(x+y)%2?floorB:floorA;floorCtx.fill();floorCtx.strokeStyle='#77716A';floorCtx.lineWidth=3;floorCtx.stroke();}
+      }else if(floorPattern==='terracotta'){
+        for(let y=0;y<8;y++)for(let x=0;x<4;x++){const px=x*128+(y%2)*64;floorCtx.fillStyle=(x+y)%2?floorB:floorA;floorCtx.fillRect(px+3,y*64+3,122,58);floorCtx.strokeStyle='#75442F';floorCtx.lineWidth=5;floorCtx.strokeRect(px+3,y*64+3,122,58);}
+      }else{
+        for(let i=0;i<180;i++){const x=(i*97)%512,y=(i*193)%512;floorCtx.fillStyle=i%3===0?floorB:'#A9A9A3';floorCtx.globalAlpha=.45;floorCtx.beginPath();floorCtx.ellipse(x,y,3+(i%8),2+(i%5),i*.3,0,Math.PI*2);floorCtx.fill();}floorCtx.globalAlpha=1;
+        floorCtx.strokeStyle='#D5D5D0';floorCtx.lineWidth=5;for(let x=0;x<=512;x+=128){floorCtx.beginPath();floorCtx.moveTo(x,0);floorCtx.lineTo(x,512);floorCtx.stroke();}for(let y=0;y<=512;y+=128){floorCtx.beginPath();floorCtx.moveTo(0,y);floorCtx.lineTo(512,y);floorCtx.stroke();}
+      }
+    }
+    const floorTexture=new THREE.CanvasTexture(floorCanvas);
+    floorTexture.wrapS=THREE.RepeatWrapping;floorTexture.wrapT=THREE.RepeatWrapping;floorTexture.repeat.set(2.5,2.2);floorTexture.colorSpace=THREE.SRGBColorSpace;
+    const floorMat=new THREE.MeshStandardMaterial({map:floorTexture,roughness:floorPattern==='marble'?.24:.72,metalness:floorPattern==='marble'?.08:.02});
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(8,0.18,7),floorMat);
     floor.position.y=-0.1; floor.receiveShadow=true; scene.add(floor);
     const back = new THREE.Mesh(new THREE.BoxGeometry(8,3.2,0.18),cream); back.position.set(0,1.5,-3.45); scene.add(back);
     const left = new THREE.Mesh(new THREE.BoxGeometry(0.18,3.2,6.8),cream); left.position.set(-3.95,1.5,0); scene.add(left);
@@ -174,10 +199,10 @@ export default function RestaurantScene3D({ currentJobId, appearance, onComplete
       alive=false;cancelAnimationFrame(raf);window.removeEventListener('resize',resize);
       window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);
       renderer.domElement.removeEventListener('pointerdown',onPointer);
-      controls.dispose();scene.traverse(obj=>{if(obj instanceof THREE.Mesh){obj.geometry.dispose();const materials=Array.isArray(obj.material)?obj.material:[obj.material];materials.forEach(m=>m.dispose());}});
+      controls.dispose();scene.traverse(obj=>{if(obj instanceof THREE.Mesh){obj.geometry.dispose();const materials=Array.isArray(obj.material)?obj.material:[obj.material];materials.forEach(m=>{if(m.map)m.map.dispose();m.dispose();});}});
       renderer.dispose();if(renderer.domElement.parentNode===host)host.removeChild(renderer.domElement);
     };
-  },[appearance,activeJob,onExitToCity]);
+  },[appearance,activeJob,onExitToCity,floorPattern,floorPalette]);
 
   const allDone=done.length===TASKS.length;
   const claim=()=>{if(!allDone||paid)return;onCompleteWork();setPaid(true);setNotice('Turno completado. El salario se ha enviado al sistema económico del juego.');};
@@ -202,6 +227,15 @@ export default function RestaurantScene3D({ currentJobId, appearance, onComplete
         <button onClick={onExitToCity} className="shrink-0 rounded-lg bg-white px-3 py-2 font-bold text-[#51301F]">Salir a la ciudad</button>
       </div>
     </div>
-    <div className="pointer-events-none absolute right-3 top-3 rounded-xl bg-white/85 px-2.5 py-2 text-[10px] font-semibold text-slate-700">Toca el suelo para caminar · WASD / flechas</div>
+    <div className="absolute right-3 top-3 z-10 w-[min(58vw,230px)] rounded-2xl bg-white/95 p-2.5 shadow-xl ring-1 ring-black/10">
+      <div className="mb-1.5 text-[10px] font-extrabold uppercase tracking-wide text-slate-700">Diseño del suelo</div>
+      <div className="grid grid-cols-3 gap-1">
+        {([['checker','Damero'],['marble','Mármol'],['wood','Madera'],['hex','Hexágonos'],['terracotta','Losas']] as const).map(([id,label])=><button key={id} onClick={()=>setFloorPattern(id)} className={'rounded-lg px-1.5 py-1.5 text-[9px] font-bold '+(floorPattern===id?'bg-[#2E241D] text-white':'bg-slate-100 text-slate-700')}>{label}</button>)}
+      </div>
+      <div className="mt-2 flex items-center gap-1">
+        {([['bw','Blanco/negro'],['charcoal','Gris'],['cream','Crema'],['warm','Cálido']] as const).map(([id,label])=><button key={id} title={label} aria-label={label} onClick={()=>setFloorPalette(id)} className={'h-7 flex-1 rounded-md border-2 '+(floorPalette===id?'border-amber-600':'border-slate-200')} style={{background:id==='bw'?'linear-gradient(90deg,#fff 50%,#17191d 50%)':id==='charcoal'?'linear-gradient(90deg,#34383d 50%,#777d83 50%)':id==='cream'?'linear-gradient(90deg,#f1e6d2 50%,#c8b99f 50%)':'linear-gradient(90deg,#b85c38 50%,#e6b77a 50%)'}} />)}
+      </div>
+      <div className="mt-1 text-[9px] text-slate-500">Combina cualquier diseño con cada paleta.</div>
+    </div>
   </div>;
 }
