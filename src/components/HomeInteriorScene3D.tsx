@@ -84,6 +84,8 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   const bathActionRef = useRef<'shower' | 'tub' | null>(bathAction);
   const [laundryCount, setLaundryCount] = useState(0);
   const [holdingLaundry, setHoldingLaundry] = useState(false);
+  const holdingLaundryRef = useRef(holdingLaundry);
+  const activeRoomRef = useRef(activeRoom);
   const [showWindowView, setShowWindowView] = useState(false);
 
   const lightsOnRef = useRef(lightsOn);
@@ -96,6 +98,8 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   lightsOnRef.current = lightsOn;
   sofaPostureRef.current = sofaPosture;
   bathActionRef.current = bathAction;
+  holdingLaundryRef.current = holdingLaundry;
+  activeRoomRef.current = activeRoom;
 
   const currentRoomMeta = HOME_ROOMS.find((r) => r.id === activeRoom) ?? HOME_ROOMS[0];
 
@@ -439,7 +443,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
       const posture = sofaPostureRef.current;
       const bathing = bathActionRef.current;
 
-      if (!bathing && activeRoom === 'bano' && holdingLaundry) {
+      if (!bathing && activeRoomRef.current === 'bano' && holdingLaundryRef.current) {
         interior.player.rightArm.rotation.x = THREE.MathUtils.damp(interior.player.rightArm.rotation.x, -0.72, 7, delta);
         interior.player.rightElbow.rotation.x = THREE.MathUtils.damp(interior.player.rightElbow.rotation.x, -0.9, 7, delta);
       }
