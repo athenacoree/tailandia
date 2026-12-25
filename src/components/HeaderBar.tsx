@@ -29,7 +29,8 @@ interface HeaderBarProps {
   onChangeSpeedMode: (mode: WalkSpeedMode) => void;
   onOpenPhone: () => void;
   onOpenStore?: () => void;
-  phoneActive?: boolean;\n  isHomeScene?: boolean;
+  phoneActive?: boolean;
+  isHomeScene?: boolean;
 }
 
 const SPEED_OPTIONS: { id: WalkSpeedMode; label: string; activeClass: string }[] = [
