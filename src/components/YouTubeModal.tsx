@@ -42,10 +42,12 @@ export function extractYouTubeId(raw: string): string | null {
 
 interface YouTubeTvModalProps {
   title: string;
+  open: boolean;
   onClose: () => void;
+  onPowerOff?: () => void;
 }
 
-export const YouTubeTvModal: React.FC<YouTubeTvModalProps> = ({ title, onClose }) => {
+export const YouTubeTvModal: React.FC<YouTubeTvModalProps> = ({ title, open, onClose, onPowerOff }) => {
   const [selected, setSelected] = useState<YouTubeChannelItem>(YOUTUBE_PLAYLIST[0]);
   const [customInput, setCustomInput] = useState('');
   const [activeVideoId, setActiveVideoId] = useState<string>(YOUTUBE_PLAYLIST[0].videoId);
@@ -66,6 +68,8 @@ export const YouTubeTvModal: React.FC<YouTubeTvModalProps> = ({ title, onClose }
   };
 
   return (
+    <>
+      {open ? (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4"
       onClick={onClose}
@@ -158,5 +162,18 @@ export const YouTubeTvModal: React.FC<YouTubeTvModalProps> = ({ title, onClose }
         </div>
       </div>
     </div>
+      ) : (
+        <div className="fixed bottom-5 right-4 z-40 w-56 overflow-hidden rounded-2xl border border-white/20 bg-slate-950 text-white shadow-2xl">
+          <div className="flex items-center justify-between px-3 py-2">
+            <span className="text-[10px] font-bold">TV encendida · {selected.title}</span>
+            <button type="button" onClick={onPowerOff} className="rounded-full bg-white/10 px-2 py-1 text-[9px]">Apagar</button>
+          </div>
+          <div className="aspect-video bg-black">
+            <iframe key={activeVideoId} src={`https://www.youtube.com/embed/${activeVideoId}?rel=0&modestbranding=1`} title={selected.title} allow="autoplay; encrypted-media; picture-in-picture" className="h-full w-full border-0" />
+          </div>
+          <button type="button" onClick={onClose} className="w-full bg-white/10 px-3 py-2 text-[10px] font-semibold">Cambiar vídeo</button>
+        </div>
+      )}
+    </>
   );
 };
