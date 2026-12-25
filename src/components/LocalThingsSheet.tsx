@@ -34,6 +34,9 @@ export const LocalThingsSheet: React.FC<LocalThingsSheetProps> = ({
   onWorkShift,
 }) => {
   const [cafeTasks, setCafeTasks] = useState([false, false, false]);
+  const [restaurantTasks, setRestaurantTasks] = useState([false, false, false, false]);
+  const restaurantJobActive = state.currentJobId === 'street_cook' || state.currentJobId === 'chef_signature';
+  const restaurantTasksDone = restaurantTasks.every(Boolean);
   const cafeJobActive = state.currentJobId === 'barista' || state.currentJobId === 'cafe_assistant';
   const cafeTasksDone = cafeTasks.every(Boolean);
   if (kind === 'housing') {
@@ -284,6 +287,37 @@ export const LocalThingsSheet: React.FC<LocalThingsSheetProps> = ({
         </section>
       )}
 
+      {kind === 'cafe' && (
+        <section className="surface-card rounded-3xl border border-orange-200/70 p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-orange-700">Turno de restaurante</div>
+              <h4 className="mt-1 text-sm font-bold text-slate-900">Servicio de cocina y comedor</h4>
+              <p className="mt-1 text-xs text-slate-600">Completa el servicio de un restaurante tailandés y cobra al cerrar el turno.</p>
+            </div>
+            <span className="rounded-full bg-orange-100 px-3 py-1 text-[11px] font-bold text-orange-800">Cocina</span>
+          </div>
+          {restaurantJobActive ? (
+            <>
+              <div className="mt-4 space-y-2">
+                {['Revisar comandas y organizar las mesas', 'Preparar Pad Thai o platos del pedido', 'Servir los platos y bebidas a los clientes', 'Limpiar mesas y dejar lista la cocina'].map((task, index) => (
+                  <label key={task} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-white/80 px-3 py-2 text-xs text-slate-700 ring-1 ring-slate-900/5">
+                    <input type="checkbox" checked={restaurantTasks[index]} onChange={(event) => setRestaurantTasks((current) => current.map((done, i) => i === index ? event.target.checked : done))} className="h-4 w-4 accent-orange-600" />
+                    <span className={restaurantTasks[index] ? 'text-slate-400 line-through' : 'font-semibold'}>{task}</span>
+                  </label>
+                ))}
+              </div>
+              <button type="button" disabled={!restaurantTasksDone} onClick={() => { onWorkShift(); setRestaurantTasks([false, false, false, false]); }} className="mt-4 min-h-11 w-full rounded-xl bg-orange-700 px-4 text-xs font-bold text-white disabled:bg-slate-200 disabled:text-slate-500">
+                {restaurantTasksDone ? 'Cerrar servicio y cobrar salario' : 'Completa las 4 tareas para cobrar'}
+              </button>
+            </>
+          ) : (
+            <p className="mt-3 rounded-xl bg-orange-50 px-3 py-3 text-xs leading-relaxed text-orange-900">
+              Para trabajar en el restaurante, selecciona «Cocinero de wok nocturno» o «Chef de cocina contemporánea» en Carrera.
+            </p>
+          )}
+        </section>
+      )}
       <div className="grid gap-3.5 md:grid-cols-2">
         {meta.items.map((item) => {
           const canAfford = state.baht >= item.cost;
