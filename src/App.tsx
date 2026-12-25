@@ -10,13 +10,14 @@ import { getSocialClass } from './data/worldMeta';
 import { useGameStore } from './hooks/useGameStore';
 import { CityBuildingId, CityBuildingMeta, TabId } from './types/game';
 
-// Strictly mutually exclusive lazy-loaded 3D rooms (City, Park, Fairground, and Home NEVER load together)
+// Strictly mutually exclusive lazy-loaded 3D rooms (City, Park, Fairground, Home, and Store NEVER load together)
 const CityScene3D = lazy(() =>
   import('./components/CityScene3D').then((m) => ({ default: m.CityScene3D }))
 );
 const ParkScene3D = lazy(() => import('./components/ParkScene3D'));
 const FairgroundScene3D = lazy(() => import('./components/FairgroundScene3D'));
 const HomeInteriorScene3D = lazy(() => import('./components/HomeInteriorScene3D'));
+const StoreScene3D = lazy(() => import('./components/StoreScene3D'));
 
 // Lazy-loaded UI views, modals & phone so only what you open downloads
 const OverviewView = lazy(() =>
@@ -99,12 +100,14 @@ export default function App() {
     performLocalActivity,
     performParkSpot,
     buyNeighborhoodHome,
+    buyStoreItem,
     resetLife,
     exportSave,
     importSave,
   } = useGameStore();
 
-  const [activeScene, setActiveScene] = useState<'city' | 'park' | 'fairground' | 'home'>('city');
+  // Always spawn inside the user's home on initial world load!
+  const [activeScene, setActiveScene] = useState<'city' | 'park' | 'fairground' | 'home' | 'store'>('home');
   const [homeState, setHomeState] = useState<{ kind: 'house' | 'condo'; title: string }>({
     kind: 'house',
     title: 'Casa Tropical Moderna',
@@ -144,6 +147,11 @@ export default function App() {
     setActiveScene('home');
   };
 
+  const enterStoreRoom = () => {
+    setActiveSheet(null);
+    setActiveScene('store');
+  };
+
   const exitParkRoom = () => {
     setActiveSheet(null);
     setActiveScene('city');
@@ -176,6 +184,10 @@ export default function App() {
     }
     if (action === 'enter_park') {
       enterParkRoom();
+      return;
+    }
+    if (action === 'enter_store') {
+      enterStoreRoom();
       return;
     }
     setActiveSheet(action);
@@ -331,6 +343,26 @@ export default function App() {
               policeDismissId={policeDismissId}
             />
           </Suspense>
+        ) : activeScene === 'store' ? (
+          <Suspense
+            fallback={
+              <div className="flex h-full w-full items-center justify-center bg-[#E2E8F0] text-sm font-semibold text-[#0B6E69]">
+                Abriendo Tienda y Concesionario 3D…
+              </div>
+            }
+          >
+            <StoreScene3D
+              key="store-room"
+              appearance={state.appearance}
+              baht={state.baht}
+              ownedAssetIds={state.ownedAssetIds}
+              speedMode={speedMode}
+              holdingPhone={phoneOpen}
+              onBuyItem={buyStoreItem}
+              onGoHome={() => enterHomeRoom(homeState.kind, homeState.title)}
+              onExitToCity={exitParkRoom}
+            />
+          </Suspense>
         ) : (
           <Suspense
             fallback={
@@ -347,12 +379,13 @@ export default function App() {
               speedMode={speedMode}
               holdingPhone={phoneOpen}
               onExitHome={exitParkRoom}
+              onOpenStore={enterStoreRoom}
             />
           </Suspense>
         )}
       </div>
 
-      {/* iOS-style floating bubble top HUD with 3-dot quick panel (Clima, Velocidad, iPhone 18) */}
+      {/* iOS-style floating bubble top HUD with 3-dot quick panel (Clima, Velocidad, Tienda, iPhone 18) */}
       <HeaderBar
         baht={state.baht}
         day={state.day}
@@ -361,23 +394,26 @@ export default function App() {
             ? homeState.kind === 'condo'
               ? 'Apartamento 3D'
               : 'Casa 3D'
-            : activeScene === 'fairground'
-              ? 'Feria 3D'
-              : activeScene === 'park'
-                ? 'Parque 3D'
-                : socialClass.current.label
+            : activeScene === 'store'
+              ? 'Tienda y Autos'
+              : activeScene === 'fairground'
+                ? 'Feria 3D'
+                : activeScene === 'park'
+                  ? 'Parque 3D'
+                  : socialClass.current.label
         }
         onAdvanceDay={advanceDay}
         overWebGL={!activeSheet}
         lightingMood={lightingMood}
         onChangeLightingMood={setLightingMood}
-        showLightingControls={activeScene !== 'home'}
+        showLightingControls={activeScene !== 'home' && activeScene !== 'store'}
         speedMode={speedMode}
         onChangeSpeedMode={setSpeedMode}
         onOpenPhone={() => {
           setPhoneLoaded(true);
           setPhoneOpen(true);
         }}
+        onOpenStore={enterStoreRoom}
         phoneActive={phoneOpen}
       />
 

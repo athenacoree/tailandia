@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { ArrowLeft, Tv, X } from 'lucide-react';
+import { ArrowLeft, BedDouble, Lightbulb, LightbulbOff, Sofa, Store, Tv, X } from 'lucide-react';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   animateCharacterIdle,
   animateCharacterWalk,
   animatePlayerMarker,
+  setCharacterSeated,
 } from '../three/characterBuilder';
 import { resolveCollisions } from '../three/collision';
 import {
@@ -34,6 +35,7 @@ interface HomeInteriorScene3DProps {
   speedMode?: WalkSpeedMode;
   holdingPhone?: boolean;
   onExitHome: () => void;
+  onOpenStore?: () => void;
 }
 
 const _dir = new THREE.Vector3();
@@ -48,9 +50,16 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   speedMode = 'fast',
   holdingPhone = false,
   onExitHome,
+  onOpenStore,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const handlesRef = useRef<HomeInteriorHandles | null>(null);
+  const sceneLightsRef = useRef<{
+    scene: THREE.Scene;
+    hemi: THREE.HemisphereLight;
+    key: THREE.DirectionalLight;
+    fill: THREE.DirectionalLight;
+  } | null>(null);
   const cameraModeRef = useRef<CameraMode>('first');
   const speedModeRef = useRef<WalkSpeedMode>(speedMode);
   const holdingPhoneRef = useRef(holdingPhone);
@@ -64,20 +73,48 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
 
   const [activeRoom, setActiveRoom] = useState<HomeRoomId>('sala');
   const [cameraMode, setCameraMode] = useState<CameraMode>('first');
+  const [lightsOn, setLightsOn] = useState(true);
+  const [sofaPosture, setSofaPosture] = useState<'standing' | 'sitting' | 'lying'>('standing');
+  const [showSofaMenu, setShowSofaMenu] = useState(false);
   const [tvOpen, setTvOpen] = useState(false);
   const [activeArt, setActiveArt] = useState<InteriorArtworkMeta | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
+
+  const lightsOnRef = useRef(lightsOn);
+  const sofaPostureRef = useRef(sofaPosture);
 
   cameraModeRef.current = cameraMode;
   speedModeRef.current = speedMode;
   holdingPhoneRef.current = holdingPhone;
   onExitRef.current = onExitHome;
+  lightsOnRef.current = lightsOn;
+  sofaPostureRef.current = sofaPosture;
 
   const currentRoomMeta = HOME_ROOMS.find((r) => r.id === activeRoom) ?? HOME_ROOMS[0];
 
   useEffect(() => {
     handlesRef.current?.updatePlayerAppearance(appearance);
   }, [appearance]);
+
+  // Apply real lighting change when flipping wall switches or Luz pill
+  useEffect(() => {
+    handlesRef.current?.setLightsOn(lightsOn);
+    const l = sceneLightsRef.current;
+    if (l) {
+      l.hemi.intensity = lightsOn ? 1.35 : 0.24;
+      l.key.intensity = lightsOn ? 1.65 : 0.28;
+      l.fill.intensity = lightsOn ? 0.65 : 0.14;
+      l.scene.background = new THREE.Color(
+        lightsOn ? (kind === 'condo' ? '#E2E8F0' : '#F3EDE1') : '#1E293B'
+      );
+    }
+  }, [lightsOn, kind]);
+
+  // Reset sofa posture when changing rooms
+  useEffect(() => {
+    setSofaPosture('standing');
+    setShowSofaMenu(false);
+  }, [activeRoom]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -183,13 +220,18 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
     controls.maxPolarAngle = Math.PI / 2.08;
     controls.update();
 
-    const hemi = new THREE.HemisphereLight('#FFFFFF', '#B5A996', 1.35);
-    const key = new THREE.DirectionalLight('#FFF6E5', 1.65);
+    const hemi = new THREE.HemisphereLight('#FFFFFF', '#B5A996', lightsOnRef.current ? 1.35 : 0.24);
+    const key = new THREE.DirectionalLight('#FFF6E5', lightsOnRef.current ? 1.65 : 0.28);
     key.position.set(4, 7, 4);
     key.castShadow = !isSoftwareGl;
-    const fill = new THREE.DirectionalLight('#BAE6FD', 0.65);
+    const fill = new THREE.DirectionalLight('#BAE6FD', lightsOnRef.current ? 0.65 : 0.14);
     fill.position.set(-4, 3.5, 2);
     scene.add(hemi, key, fill);
+    scene.background = new THREE.Color(
+      lightsOnRef.current ? (kind === 'condo' ? '#E2E8F0' : '#F3EDE1') : '#1E293B'
+    );
+    sceneLightsRef.current = { scene, hemi, key, fill };
+    interior.setLightsOn(lightsOnRef.current);
 
     const raycaster = new THREE.Raycaster();
     let downPos = { x: 0, y: 0 };
@@ -199,6 +241,8 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
     const clickable: THREE.Object3D[] = [
       ...interior.doorTargets.map((d) => d.mesh),
       ...Array.from(interior.artworkTargets.values()),
+      ...interior.sofaHitMeshes,
+      ...interior.switchHitMeshes,
     ];
     if (interior.tvHitMesh) clickable.push(interior.tvHitMesh);
 
@@ -226,6 +270,14 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
       const hits = raycaster.intersectObjects(clickable, true);
       if (hits.length > 0) {
         const obj = hits[0].object;
+        if (obj.userData.interact === 'switch') {
+          setLightsOn((prev) => !prev);
+          return;
+        }
+        if (obj.userData.interact === 'sofa') {
+          setShowSofaMenu(true);
+          return;
+        }
         if (obj.userData.interact === 'tv') {
           setTvOpen(true);
           return;
@@ -242,6 +294,8 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
           return;
         }
       }
+
+      if (sofaPostureRef.current !== 'standing') return;
 
       // Tap ANY floor spot to walk smoothly — WORKS in BOTH 1st-person AND 3rd-person!
       const floorHits = raycaster.intersectObject(interior.groundMesh, false);
@@ -316,41 +370,38 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
       const ky = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
       const ix = THREE.MathUtils.clamp(kx + joystickRef.current.x, -1, 1);
       const iy = THREE.MathUtils.clamp(ky + joystickRef.current.y, -1, 1);
+      const posture = sofaPostureRef.current;
 
-      if (Math.hypot(ix, iy) > 0.08) {
+      if (posture !== 'standing') {
         moveTargetRef.current = null;
-        const step = moveRate * delta;
-        if (isFP) {
-          _fwd.set(-Math.sin(fpYawRef.current), 0, -Math.cos(fpYawRef.current));
-          _right.set(Math.cos(fpYawRef.current), 0, -Math.sin(fpYawRef.current));
+        if (posture === 'sitting') {
+          pGroup.position.set(interior.sofaAnchor.x, 0.14, interior.sofaAnchor.z);
+          pGroup.rotation.set(0, Math.PI, 0);
+          setCharacterSeated(interior.player, true);
         } else {
-          camera.getWorldDirection(_fwd);
-          _fwd.y = 0;
-          _fwd.normalize();
-          _right.crossVectors(_fwd, THREE.Object3D.DEFAULT_UP).normalize();
+          pGroup.position.set(interior.sofaAnchor.x - 0.52, 0.44, interior.sofaAnchor.z);
+          pGroup.rotation.set(0, Math.PI / 2, -Math.PI / 2.2);
+          setCharacterSeated(interior.player, false);
         }
-        _dir.set(0, 0, 0).addScaledVector(_fwd, -iy).addScaledVector(_right, ix).normalize();
-        const safe = resolveCollisions(
-          { x: pGroup.position.x + _dir.x * step, z: pGroup.position.z + _dir.z * step },
-          interior.colliders,
-          0.46
-        );
-        pGroup.position.x = safe.x;
-        pGroup.position.z = safe.z;
-        pGroup.rotation.y = THREE.MathUtils.damp(
-          pGroup.rotation.y,
-          Math.atan2(_dir.x, _dir.z),
-          9,
-          delta
-        );
-        animateCharacterWalk(interior.player, delta, moveRate);
-      } else if (moveTargetRef.current) {
-        _dir.subVectors(moveTargetRef.current, pGroup.position);
-        _dir.y = 0;
-        const dist = _dir.length();
-        if (dist > 0.14) {
-          _dir.normalize();
-          const step = Math.min(dist, delta * moveRate);
+      } else {
+        pGroup.rotation.x = 0;
+        pGroup.rotation.z = 0;
+        pGroup.position.y = 0;
+        setCharacterSeated(interior.player, false);
+
+        if (Math.hypot(ix, iy) > 0.08) {
+          moveTargetRef.current = null;
+          const step = moveRate * delta;
+          if (isFP) {
+            _fwd.set(-Math.sin(fpYawRef.current), 0, -Math.cos(fpYawRef.current));
+            _right.set(Math.cos(fpYawRef.current), 0, -Math.sin(fpYawRef.current));
+          } else {
+            camera.getWorldDirection(_fwd);
+            _fwd.y = 0;
+            _fwd.normalize();
+            _right.crossVectors(_fwd, THREE.Object3D.DEFAULT_UP).normalize();
+          }
+          _dir.set(0, 0, 0).addScaledVector(_fwd, -iy).addScaledVector(_right, ix).normalize();
           const safe = resolveCollisions(
             { x: pGroup.position.x + _dir.x * step, z: pGroup.position.z + _dir.z * step },
             interior.colliders,
@@ -365,11 +416,33 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
             delta
           );
           animateCharacterWalk(interior.player, delta, moveRate);
+        } else if (moveTargetRef.current) {
+          _dir.subVectors(moveTargetRef.current, pGroup.position);
+          _dir.y = 0;
+          const dist = _dir.length();
+          if (dist > 0.14) {
+            _dir.normalize();
+            const step = Math.min(dist, delta * moveRate);
+            const safe = resolveCollisions(
+              { x: pGroup.position.x + _dir.x * step, z: pGroup.position.z + _dir.z * step },
+              interior.colliders,
+              0.46
+            );
+            pGroup.position.x = safe.x;
+            pGroup.position.z = safe.z;
+            pGroup.rotation.y = THREE.MathUtils.damp(
+              pGroup.rotation.y,
+              Math.atan2(_dir.x, _dir.z),
+              9,
+              delta
+            );
+            animateCharacterWalk(interior.player, delta, moveRate);
+          } else {
+            moveTargetRef.current = null;
+          }
         } else {
-          moveTargetRef.current = null;
+          animateCharacterIdle(interior.player, elapsed, delta);
         }
-      } else {
-        animateCharacterIdle(interior.player, elapsed, delta);
       }
 
       // Animate overhead player identity diamond (hidden in 1st-person)
@@ -414,18 +487,30 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
       if (isFP) {
         controls.enabled = false;
         interior.player.group.visible = false;
-        if (!moveTargetRef.current) {
-          pGroup.rotation.y = fpYawRef.current + Math.PI;
-        }
-        const lookX = -Math.sin(fpYawRef.current);
-        const lookZ = -Math.cos(fpYawRef.current);
-        const eyeX = THREE.MathUtils.clamp(pGroup.position.x + lookX * 0.14, b.minX + 0.12, b.maxX - 0.12);
-        const eyeZ = THREE.MathUtils.clamp(pGroup.position.z + lookZ * 0.14, b.minZ + 0.12, b.maxZ - 0.12);
-        camera.position.set(eyeX, 1.62, eyeZ);
         camera.rotation.order = 'YXZ';
-        camera.rotation.y = fpYawRef.current;
-        camera.rotation.x = fpPitchRef.current;
-        camera.rotation.z = 0;
+        if (posture === 'sitting') {
+          camera.position.set(interior.sofaAnchor.x, 1.14, interior.sofaAnchor.z - 0.18);
+          camera.rotation.y = fpYawRef.current;
+          camera.rotation.x = fpPitchRef.current;
+          camera.rotation.z = 0;
+        } else if (posture === 'lying') {
+          camera.position.set(interior.sofaAnchor.x - 0.55, 0.88, interior.sofaAnchor.z + 0.04);
+          camera.rotation.y = fpYawRef.current;
+          camera.rotation.x = THREE.MathUtils.clamp(fpPitchRef.current + 0.14, -0.25, 0.72);
+          camera.rotation.z = -0.22;
+        } else {
+          if (!moveTargetRef.current) {
+            pGroup.rotation.y = fpYawRef.current + Math.PI;
+          }
+          const lookX = -Math.sin(fpYawRef.current);
+          const lookZ = -Math.cos(fpYawRef.current);
+          const eyeX = THREE.MathUtils.clamp(pGroup.position.x + lookX * 0.14, b.minX + 0.12, b.maxX - 0.12);
+          const eyeZ = THREE.MathUtils.clamp(pGroup.position.z + lookZ * 0.14, b.minZ + 0.12, b.maxZ - 0.12);
+          camera.position.set(eyeX, 1.62, eyeZ);
+          camera.rotation.y = fpYawRef.current;
+          camera.rotation.x = fpPitchRef.current;
+          camera.rotation.z = 0;
+        }
       } else {
         controls.enabled = true;
         interior.player.group.visible = true;
@@ -463,6 +548,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
+      sceneLightsRef.current = null;
       handlesRef.current = null;
     };
   }, [kind, activeRoom]);
@@ -486,32 +572,71 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
     <div className="relative h-full w-full overflow-hidden">
       <div ref={mountRef} className="h-full w-full touch-none" />
 
-      {/* Top-left actions: Exit to City + Smart TV YouTube (when in Sala) + Independent Room Switcher */}
-      <div className="fixed top-[68px] left-3 z-20 flex flex-col items-start gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Top-left actions: Exit to City + Store + Light Switch + Smart TV + Independent Room Switcher */}
+      <div className="fixed top-[66px] left-3 z-20 flex max-w-[calc(100vw-6.8rem)] flex-col items-start gap-1.5 sm:top-[68px] sm:gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={onExitHome}
-            className="nav-pill-glass tap-spring inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-slate-900 hover:bg-white"
+            className="nav-pill-glass tap-spring inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-slate-900 hover:bg-white sm:min-h-[38px] sm:px-3.5"
           >
             <ArrowLeft className="h-3.5 w-3.5 text-[#0B6E69]" />
             <span>Ciudad</span>
           </button>
+
+          {onOpenStore && (
+            <button
+              type="button"
+              onClick={onOpenStore}
+              className="tap-spring inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#C88A1E] px-3 text-xs font-semibold text-white shadow-md hover:bg-[#AE7617] sm:min-h-[38px] sm:px-3.5"
+            >
+              <Store className="h-3.5 w-3.5" />
+              <span>Tienda</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setLightsOn((v) => !v)}
+            aria-pressed={lightsOn}
+            className={`nav-pill-glass tap-spring inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold sm:min-h-[38px] ${
+              lightsOn ? 'text-amber-800' : 'text-slate-600'
+            }`}
+          >
+            {lightsOn ? (
+              <Lightbulb className="h-3.5 w-3.5 text-amber-500" />
+            ) : (
+              <LightbulbOff className="h-3.5 w-3.5 text-slate-500" />
+            )}
+            <span>{lightsOn ? 'Luz ON' : 'Luz OFF'}</span>
+          </button>
+
           {activeRoom === 'sala' && (
             <button
               type="button"
               onClick={() => setTvOpen(true)}
-              className="tap-spring inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-red-600 px-3.5 text-xs font-semibold text-white shadow-md hover:bg-red-500"
+              className="tap-spring inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-red-600 px-3 text-xs font-semibold text-white shadow-md hover:bg-red-500 sm:min-h-[38px] sm:px-3.5"
             >
               <Tv className="h-3.5 w-3.5" />
-              <span>Ver TV</span>
+              <span>TV</span>
+            </button>
+          )}
+
+          {activeRoom === 'sala' && (
+            <button
+              type="button"
+              onClick={() => setShowSofaMenu(true)}
+              className="nav-pill-glass tap-spring inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#0B6E69] hover:bg-white sm:min-h-[38px]"
+            >
+              <Sofa className="h-3.5 w-3.5" />
+              <span>Sofá</span>
             </button>
           )}
         </div>
 
         {/* Strictly mutually exclusive rooms: Sala, Cuarto, Cocina, Comedor, Baño */}
         <div
-          className="nav-pill-glass flex max-w-[calc(100vw-2rem)] items-center gap-0.5 overflow-x-auto rounded-full p-1"
+          className="nav-pill-glass no-scrollbar flex max-w-[calc(100vw-1.5rem)] items-center gap-0.5 overflow-x-auto rounded-full p-1"
           role="tablist"
           aria-label="Habitaciones de la casa"
         >
@@ -524,7 +649,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveRoom(room.id)}
-                className={`tap-spring shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap ${
+                className={`tap-spring shrink-0 rounded-full px-2.5 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap sm:px-3 ${
                   active ? 'bg-[#0B6E69] text-white shadow-sm' : 'text-slate-700 hover:bg-white/80'
                 }`}
               >
@@ -540,9 +665,81 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
         {title} · {currentRoomMeta.label} ({currentRoomMeta.subtitle})
       </div>
 
+      {/* Interactive Sofa Posture Picker */}
+      {showSofaMenu && (
+        <div
+          className="fixed inset-0 z-40 flex items-end justify-center bg-slate-950/35 p-4 pb-24 sm:items-center sm:pb-4"
+          onClick={() => setShowSofaMenu(false)}
+        >
+          <div
+            className="anim-sheet w-full max-w-xs rounded-[28px] bg-white/95 p-4 shadow-2xl ring-1 ring-slate-900/8"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Sofá Siam de Teca y Seda</h3>
+                <p className="text-[11px] text-slate-500">Elige cómo descansar en tu sala</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSofaMenu(false)}
+                aria-label="Cerrar opciones del sofá"
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-700"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  fpYawRef.current = 0;
+                  fpPitchRef.current = 0.04;
+                  setSofaPosture('sitting');
+                  setShowSofaMenu(false);
+                }}
+                className="tap-spring flex flex-col items-center gap-1.5 rounded-2xl bg-[#0B6E69] px-3 py-3 text-xs font-bold text-white shadow-sm hover:bg-[#095955]"
+              >
+                <Sofa className="h-5 w-5" />
+                <span>Sentarse</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  fpYawRef.current = -0.55;
+                  fpPitchRef.current = 0.06;
+                  setSofaPosture('lying');
+                  setShowSofaMenu(false);
+                }}
+                className="tap-spring flex flex-col items-center gap-1.5 rounded-2xl bg-[#C88A1E] px-3 py-3 text-xs font-bold text-white shadow-sm hover:bg-[#AE7617]"
+              >
+                <BedDouble className="h-5 w-5" />
+                <span>Acostarse</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <SceneControlsHUD
         cameraMode={cameraMode}
         onToggleCameraMode={() => setCameraMode((m) => (m === 'orbit' ? 'first' : 'orbit'))}
+        ridingLabel={
+          sofaPosture === 'sitting'
+            ? 'Sentado en el sofá'
+            : sofaPosture === 'lying'
+              ? 'Acostado en el sofá'
+              : null
+        }
+        onExitRide={() => {
+          setSofaPosture('standing');
+          if (handlesRef.current) {
+            handlesRef.current.player.group.position.set(0, 0, 2.35);
+            handlesRef.current.player.group.rotation.set(0, Math.PI, 0);
+          }
+          fpYawRef.current = 0;
+          fpPitchRef.current = 0;
+        }}
         onJoystickMove={(x, y) => {
           joystickRef.current = { x, y };
         }}

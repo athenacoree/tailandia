@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import artNeonMusic from '../assets/images/art_neon_music_1798173926694.jpg';
 import artSunsetRiver from '../assets/images/art_sunset_river_1798173908282.jpg';
 import artTropicsBotanical from '../assets/images/art_tropics_botanical_1798173908414.jpg';
+import bathWallTilesImg from '../assets/images/bath_wall_tiles_1798176438434.jpg';
+import marbleFloorImg from '../assets/images/marble_white_floor_1798176435683.jpg';
 import posterSiamIdol from '../assets/images/poster_siam_idol_1798173296879.jpg';
+import siamSofaFabricImg from '../assets/images/siam_sofa_fabric_1798176436236.jpg';
 import { CharacterAppearance } from '../types/game';
 import {
   ArticulatedCharacter,
@@ -84,79 +87,99 @@ export interface HomeInteriorHandles {
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number; wallH: number };
   player: ArticulatedCharacter;
   tvHitMesh: THREE.Mesh | null;
+  sofaHitMeshes: THREE.Object3D[];
+  switchHitMeshes: THREE.Object3D[];
+  sofaAnchor: { x: number; z: number };
   artworkTargets: Map<string, THREE.Object3D>;
   doorTargets: DoorTarget[];
+  setLightsOn: (on: boolean) => void;
   updatePlayerAppearance: (appearance: CharacterAppearance) => void;
   dispose: () => void;
 }
 
-function createFloorTexture(room: HomeRoomId, isCondo: boolean): THREE.CanvasTexture {
+/**
+ * Loads an ES-imported seamless photo texture onto a 512x512 CanvasTexture with RepeatWrapping.
+ * Works 100% offline in PWA, GitHub Pages (base './'), and software WebGL without distortion.
+ */
+function createSeamlessPhotoTexture(
+  imageUrl: string,
+  repeatX: number,
+  repeatY: number,
+  fallbackHex: string,
+  fallbackStyle: 'marble' | 'tile' | 'fabric'
+): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
+  c.width = 512;
+  c.height = 512;
   const ctx = c.getContext('2d')!;
 
-  if (room === 'bano') {
-    // Serene travertine / slate spa tiles
-    ctx.fillStyle = '#D5DFDE';
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.strokeStyle = 'rgba(71,85,105,0.22)';
-    ctx.lineWidth = 3;
-    for (let i = 0; i <= 256; i += 64) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i, 256);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, i);
-      ctx.lineTo(256, i);
-      ctx.stroke();
-    }
-    ctx.fillStyle = 'rgba(255,255,255,0.09)';
-    ctx.fillRect(6, 6, 52, 52);
-    ctx.fillRect(134, 134, 52, 52);
-  } else if (room === 'cocina' || isCondo) {
-    // Sleek honed light marble tile grid
-    ctx.fillStyle = '#EDF0F4';
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.strokeStyle = 'rgba(148,163,184,0.34)';
+  ctx.fillStyle = fallbackHex;
+  ctx.fillRect(0, 0, 512, 512);
+  if (fallbackStyle === 'marble') {
+    // Clean white marble with black mineral speckles & soft veins fallback while decoding
+    ctx.strokeStyle = 'rgba(100,116,139,0.22)';
     ctx.lineWidth = 2;
-    for (let i = 0; i <= 256; i += 64) {
+    for (let i = 0; i <= 512; i += 128) {
       ctx.beginPath();
       ctx.moveTo(i, 0);
-      ctx.lineTo(i, 256);
+      ctx.lineTo(i, 512);
       ctx.stroke();
       ctx.beginPath();
       ctx.moveTo(0, i);
-      ctx.lineTo(256, i);
+      ctx.lineTo(512, i);
       ctx.stroke();
     }
-    ctx.strokeStyle = 'rgba(100,116,139,0.12)';
-    ctx.lineWidth = 1.6;
-    for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = 'rgba(15,23,42,0.52)';
+    for (let i = 0; i < 65; i++) {
+      const sx = (i * 97) % 512;
+      const sy = (i * 173) % 512;
+      ctx.fillRect(sx, sy, 2 + (i % 3), 2 + ((i * 3) % 3));
+    }
+  } else if (fallbackStyle === 'tile') {
+    ctx.strokeStyle = 'rgba(148,163,184,0.38)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i <= 512; i += 64) {
       ctx.beginPath();
-      ctx.moveTo(i * 44, 0);
-      ctx.bezierCurveTo(i * 44 + 28, 86, i * 44 - 22, 170, i * 44 + 12, 256);
+      ctx.moveTo(0, i);
+      ctx.lineTo(512, i);
       ctx.stroke();
+    }
+    for (let r = 0; r < 8; r++) {
+      const offset = r % 2 === 0 ? 0 : 64;
+      for (let x = -64; x <= 512; x += 128) {
+        ctx.beginPath();
+        ctx.moveTo(x + offset, r * 64);
+        ctx.lineTo(x + offset, (r + 1) * 64);
+        ctx.stroke();
+      }
     }
   } else {
-    // Warm modern teak / oak plank floor
-    ctx.fillStyle = room === 'cuarto' ? '#B98A5F' : '#C89B6E';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let y = 0; y < 256; y += 32) {
-      ctx.fillStyle = (y / 32) % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(92,58,33,0.08)';
-      ctx.fillRect(0, y, 256, 31);
-      ctx.fillStyle = 'rgba(65,38,18,0.22)';
-      ctx.fillRect(0, y + 31, 256, 1.5);
+    ctx.strokeStyle = 'rgba(217,160,51,0.35)';
+    ctx.lineWidth = 4;
+    for (let y = 0; y < 512; y += 64) {
+      for (let x = 0; x < 512; x += 64) {
+        ctx.strokeRect(x + 8, y + 8, 48, 48);
+      }
     }
   }
 
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = THREE.RepeatWrapping;
-  t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(4, 3);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    ctx.clearRect(0, 0, 512, 512);
+    ctx.drawImage(img, 0, 0, 512, 512);
+    tex.needsUpdate = true;
+  };
+  img.src = imageUrl;
+
+  return tex;
 }
 
 function createTvPreviewTexture(): THREE.CanvasTexture {
@@ -273,16 +296,22 @@ export function buildHomeInterior(
   const root = new THREE.Group();
   const artworkTargets = new Map<string, THREE.Object3D>();
   const doorTargets: DoorTarget[] = [];
+  const sofaHitMeshes: THREE.Object3D[] = [];
+  const switchHitMeshes: THREE.Object3D[] = [];
+  const lampEmissiveMats: THREE.MeshStandardMaterial[] = [];
+  const switchPaddles: THREE.Mesh[] = [];
+  const switchLedMats: THREE.MeshBasicMaterial[] = [];
   const textures: THREE.Texture[] = [];
   const colliders: BoxCollider[] = [];
   let tvHitMesh: THREE.Mesh | null = null;
+  const sofaAnchor = { x: 0, z: 0.92 };
 
-  // Floor
-  const floorTex = createFloorTexture(roomId, isCondo);
+  // Photorealistic white marble floor tiles with black speckles & veins across ALL rooms
+  const floorTex = createSeamlessPhotoTexture(marbleFloorImg, 4, 3, '#F2F4F7', 'marble');
   textures.push(floorTex);
   const groundMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(roomW, roomD),
-    makeMat('#FFFFFF', roomId === 'bano' || isCondo ? 0.34 : 0.62, isCondo ? 0.08 : 0.02, {
+    makeMat('#FFFFFF', 0.25, 0.06, {
       map: floorTex,
     })
   );
@@ -297,7 +326,7 @@ export function buildHomeInterior(
         ? '#DDE3EA'
         : '#F7EFE4'
       : roomId === 'bano'
-        ? '#E3ECEA'
+        ? '#FFFFFF'
         : roomId === 'cocina'
           ? '#F1F5F9'
           : isCondo
@@ -309,19 +338,30 @@ export function buildHomeInterior(
         ? '#1E293B'
         : '#2C4A47'
       : roomId === 'bano'
-        ? '#9CB3AE'
+        ? '#FFFFFF'
         : isCondo
           ? '#1F2937'
           : '#D8CEBD';
 
-  const wallMat = makeMat(wallColor, 0.9, 0.02);
-  const accentMat = makeMat(accentColor, 0.84, 0.03);
+  // Glossy ceramic wall tiles for the Bathroom!
+  let wallMat: THREE.MeshStandardMaterial;
+  let accentMat: THREE.MeshStandardMaterial;
+  if (roomId === 'bano') {
+    const bathTileLong = createSeamlessPhotoTexture(bathWallTilesImg, 4.5, 2.2, '#E8EFF1', 'tile');
+    const bathTileSide = createSeamlessPhotoTexture(bathWallTilesImg, 3.8, 2.2, '#E8EFF1', 'tile');
+    textures.push(bathTileLong, bathTileSide);
+    wallMat = makeMat('#FFFFFF', 0.22, 0.08, { map: bathTileSide });
+    accentMat = makeMat('#FFFFFF', 0.2, 0.1, { map: bathTileLong });
+  } else {
+    wallMat = makeMat(wallColor, 0.9, 0.02);
+    accentMat = makeMat(accentColor, 0.84, 0.03);
+  }
   const ceilingMat = makeMat('#FDFBF7', 0.95, 0.0);
 
   const wallT = 0.24;
   const backWall = new THREE.Mesh(new THREE.BoxGeometry(roomW + wallT, wallH, wallT), accentMat);
   backWall.position.set(0, wallH / 2, -roomD / 2 - wallT / 2);
-  const frontWall = new THREE.Mesh(new THREE.BoxGeometry(roomW + wallT, wallH, wallT), wallMat);
+  const frontWall = new THREE.Mesh(new THREE.BoxGeometry(roomW + wallT, wallH, wallT), accentMat);
   frontWall.position.set(0, wallH / 2, roomD / 2 + wallT / 2);
   const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, roomD + wallT), wallMat);
   leftWall.position.set(-roomW / 2 - wallT / 2, wallH / 2, 0);
@@ -332,7 +372,7 @@ export function buildHomeInterior(
   ceiling.position.y = wallH;
 
   // Baseboard molding trim for polished interior look
-  const trimMat = makeMat(isCondo ? '#334155' : '#8D5F3C', 0.55, 0.08);
+  const trimMat = makeMat(roomId === 'bano' ? '#94A3B8' : isCondo ? '#334155' : '#8D5F3C', 0.45, 0.1);
   const baseB = new THREE.Mesh(new THREE.BoxGeometry(roomW, 0.14, 0.05), trimMat);
   baseB.position.set(0, 0.07, -roomD / 2 + 0.025);
   const baseF = new THREE.Mesh(new THREE.BoxGeometry(roomW, 0.14, 0.05), trimMat);
@@ -342,14 +382,34 @@ export function buildHomeInterior(
   const baseR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, roomD), trimMat);
   baseR.position.set(roomW / 2 - 0.025, 0.07, 0);
 
-  // Soft warm ceiling cove light panel
+  // Controllable ceiling cove light panel + warm interior point light
+  const ceilingLightMat = makeMat('#FFFDF5', 0.2, 0.0, {
+    emissive: '#FEF3C7',
+    emissiveIntensity: 1.05,
+  });
+  lampEmissiveMats.push(ceilingLightMat);
   const lightStrip = new THREE.Mesh(
     new THREE.BoxGeometry(Math.min(4.6, roomW * 0.45), 0.06, 0.36),
-    makeMat('#FFFDF5', 0.2, 0.0, { emissive: '#FEF3C7', emissiveIntensity: 0.9 })
+    ceilingLightMat
   );
   lightStrip.position.set(0, wallH - 0.04, 0);
 
-  root.add(backWall, frontWall, leftWall, rightWall, ceiling, baseB, baseF, baseL, baseR, lightStrip);
+  const roomPointLight = new THREE.PointLight('#FFF3D1', 18, 16, 1.45);
+  roomPointLight.position.set(0, wallH - 0.45, 0);
+
+  root.add(
+    backWall,
+    frontWall,
+    leftWall,
+    rightWall,
+    ceiling,
+    baseB,
+    baseF,
+    baseL,
+    baseR,
+    lightStrip,
+    roomPointLight
+  );
 
   // Solid perimeter colliders (player stays comfortably inside the walls)
   colliders.push(
@@ -514,19 +574,143 @@ export function buildHomeInterior(
     root.add(winGrp);
   };
 
+  // Helper: clickable 3D wall light switch ("encendedor") with tilting rocker & pilot LED
+  const addLightSwitch = (
+    wall: 'left' | 'right' | 'front' | 'back',
+    offset: number,
+    y = 1.28
+  ) => {
+    const grp = new THREE.Group();
+    const plate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.36, 0.04),
+      makeMat('#F8FAFC', 0.3, 0.08)
+    );
+    const frameRim = new THREE.Mesh(
+      new THREE.BoxGeometry(0.27, 0.39, 0.022),
+      makeMat('#CBD5E1', 0.35, 0.2)
+    );
+    frameRim.position.z = -0.01;
+    const paddle = new THREE.Mesh(
+      new THREE.BoxGeometry(0.11, 0.2, 0.036),
+      makeMat('#FFFFFF', 0.24, 0.04)
+    );
+    paddle.position.set(0, 0, 0.028);
+    paddle.rotation.x = -0.22; // ON position tilted up
+
+    const ledMat = new THREE.MeshBasicMaterial({ color: '#10B981' });
+    const led = new THREE.Mesh(new THREE.CircleGeometry(0.016, 10), ledMat);
+    led.position.set(0, 0.135, 0.022);
+
+    // Subtle larger invisible tap pad for easy mobile tapping
+    const hitPad = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.54, 0.14),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    hitPad.position.z = 0.05;
+    [plate, paddle, hitPad].forEach((m) => {
+      m.userData.interact = 'switch';
+      switchHitMeshes.push(m);
+    });
+    switchPaddles.push(paddle);
+    switchLedMats.push(ledMat);
+
+    grp.add(frameRim, plate, paddle, led, hitPad);
+    if (wall === 'front') {
+      grp.position.set(offset, y, roomD / 2 - 0.02);
+      grp.rotation.y = Math.PI;
+    } else if (wall === 'left') {
+      grp.position.set(-roomW / 2 + 0.02, y, offset);
+      grp.rotation.y = Math.PI / 2;
+    } else if (wall === 'right') {
+      grp.position.set(roomW / 2 - 0.02, y, offset);
+      grp.rotation.y = -Math.PI / 2;
+    } else {
+      grp.position.set(offset, y, -roomD / 2 + 0.02);
+    }
+    root.add(grp);
+  };
+
+  // Helper: wall-mounted Inverter Air Conditioner split unit
+  const addSplitAC = (wall: 'left' | 'right' | 'back', offset: number) => {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(1.42, 0.34, 0.28),
+      makeMat('#F8FAFC', 0.26, 0.08)
+    );
+    const vent = new THREE.Mesh(
+      new THREE.BoxGeometry(1.26, 0.05, 0.06),
+      makeMat('#334155', 0.4, 0.3)
+    );
+    vent.position.set(0, -0.12, 0.13);
+    const acLed = new THREE.Mesh(
+      new THREE.CircleGeometry(0.018, 8),
+      new THREE.MeshBasicMaterial({ color: '#38BDF8' })
+    );
+    acLed.position.set(0.56, 0.04, 0.145);
+    g.add(body, vent, acLed);
+    if (wall === 'left') {
+      g.position.set(-roomW / 2 + 0.15, 3.02, offset);
+      g.rotation.y = Math.PI / 2;
+    } else if (wall === 'right') {
+      g.position.set(roomW / 2 - 0.15, 3.02, offset);
+      g.rotation.y = -Math.PI / 2;
+    } else {
+      g.position.set(offset, 3.02, -roomD / 2 + 0.15);
+    }
+    root.add(g);
+  };
+
+  // Helper: warm brass floor lamp controlled by wall light switches
+  const addFloorLamp = (lx: number, lz: number) => {
+    const g = new THREE.Group();
+    const brass = makeMat('#D9A033', 0.24, 0.84);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.06, 16), brass);
+    base.position.y = 0.03;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 1.56, 12), brass);
+    pole.position.y = 0.81;
+    const shadeMat = makeMat('#FFFBEB', 0.42, 0.0, {
+      emissive: '#FDE68A',
+      emissiveIntensity: 1.05,
+    });
+    lampEmissiveMats.push(shadeMat);
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 0.34, 16), shadeMat);
+    shade.position.y = 1.66;
+    g.add(base, pole, shade);
+    g.position.set(lx, 0, lz);
+    root.add(g);
+  };
+
   let spawnX = 0;
   let spawnZ = 2.2;
 
   // =====================================================
-  // ROOM 1: SALA (Living Room + Smart TV YouTube + Gallery)
+  // ROOM 1: SALA (Living Room + Smart TV YouTube + Woven Silk Sofa + Gallery)
   // =====================================================
   if (roomId === 'sala') {
     const tvConsole = new THREE.Mesh(
       new THREE.BoxGeometry(3.4, 0.52, 0.58),
-      makeMat(isCondo ? '#111827' : '#8D5F3C', 0.48, 0.18)
+      makeMat(isCondo ? '#111827' : '#8D5F3C', 0.44, 0.16)
     );
     tvConsole.position.set(0, 0.26, -roomD / 2 + 0.46);
     tvConsole.castShadow = true;
+
+    // Wi-Fi 7 Router & sleek Bluetooth soundbar on TV console
+    const soundbar = new THREE.Mesh(
+      new THREE.BoxGeometry(1.55, 0.09, 0.14),
+      makeMat('#1E293B', 0.3, 0.5)
+    );
+    soundbar.position.set(0, 0.56, -roomD / 2 + 0.5);
+    const router = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.06, 0.18),
+      makeMat('#0F172A', 0.32, 0.4)
+    );
+    router.position.set(1.25, 0.55, -roomD / 2 + 0.46);
+    const routerLed = new THREE.Mesh(
+      new THREE.CircleGeometry(0.014, 8),
+      new THREE.MeshBasicMaterial({ color: '#10B981' })
+    );
+    routerLed.position.set(1.25, 0.56, -roomD / 2 + 0.555);
+    root.add(soundbar, router, routerLed);
 
     const tvFrame = new THREE.Mesh(
       new THREE.BoxGeometry(isCondo ? 3.3 : 2.9, isCondo ? 1.88 : 1.66, 0.09),
@@ -544,39 +728,141 @@ export function buildHomeInterior(
     root.add(tvConsole, tvFrame, tvHitMesh);
 
     const rug = new THREE.Mesh(
-      new THREE.BoxGeometry(4.8, 0.025, 3.0),
-      makeMat(isCondo ? '#CBD5E1' : '#E9DEC9', 0.96, 0.0)
+      new THREE.BoxGeometry(5.2, 0.025, 3.2),
+      makeMat(isCondo ? '#CBD5E1' : '#EFE5D1', 0.96, 0.0)
     );
-    rug.position.set(0, 0.015, -0.3);
+    rug.position.set(0, 0.015, -0.2);
     root.add(rug);
 
-    const sofaMat = makeMat(isCondo ? '#334155' : '#0B6E69', 0.85, 0.02);
-    const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.42, 0.98), sofaMat);
-    sofaBase.position.set(0, 0.25, 1.0);
-    sofaBase.castShadow = true;
-    const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.56, 0.22), sofaMat);
-    sofaBack.position.set(0, 0.66, 1.38);
-    const sofaArmL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.46, 0.98), sofaMat);
-    sofaArmL.position.set(-1.48, 0.43, 1.0);
-    const sofaArmR = sofaArmL.clone();
-    sofaArmR.position.x = 1.48;
-    const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.14), makeMat('#FBBF24', 0.8, 0.0));
-    p1.position.set(-1.05, 0.62, 1.15);
-    const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.14), makeMat('#F472B6', 0.8, 0.0));
-    p2.position.set(1.05, 0.62, 1.15);
-    root.add(sofaBase, sofaBack, sofaArmL, sofaArmR, p1, p2);
+    // AUTHENTIC CARVED TEAK & WOVEN TEAL-EMERALD / GOLD SILK SOFA (interactive: sit or lie!)
+    const silkTex = createSeamlessPhotoTexture(siamSofaFabricImg, 3, 2, '#0B6E69', 'fabric');
+    const silkCushionTex = createSeamlessPhotoTexture(siamSofaFabricImg, 1.5, 1, '#0B6E69', 'fabric');
+    textures.push(silkTex, silkCushionTex);
 
+    const sofaGrp = new THREE.Group();
+    const teakMat = makeMat('#6E4224', 0.36, 0.14);
+    const goldTrimMat = makeMat('#D9A033', 0.22, 0.84);
+    const silkMat = makeMat('#FFFFFF', 0.72, 0.08, { map: silkTex });
+    const silkCushionMat = makeMat('#FFFFFF', 0.7, 0.1, { map: silkCushionTex });
+    const goldPillowMat = makeMat('#EAB308', 0.65, 0.14);
+    const coralPillowMat = makeMat('#C65341', 0.68, 0.08);
+
+    // Turned carved teak base deck & 4 tapered legs with brass caps
+    const teakBase = new THREE.Mesh(new THREE.BoxGeometry(3.38, 0.16, 1.06), teakMat);
+    teakBase.position.set(0, 0.22, 0);
+    teakBase.castShadow = true;
+    sofaGrp.add(teakBase);
+
+    const goldBaseStrip = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.035, 1.08), goldTrimMat);
+    goldBaseStrip.position.set(0, 0.17, 0);
+    sofaGrp.add(goldBaseStrip);
+
+    [
+      [-1.52, -0.4],
+      [1.52, -0.4],
+      [-1.52, 0.4],
+      [1.52, 0.4],
+    ].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.034, 0.16, 10), teakMat);
+      leg.position.set(lx, 0.08, lz);
+      const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.034, 0.045, 10), goldTrimMat);
+      ferrule.position.set(lx, 0.022, lz);
+      sofaGrp.add(leg, ferrule);
+    });
+
+    // Flared sculpted teak armrests
+    [-1.62, 1.62].forEach((ax) => {
+      const armSide = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.46, 1.06), teakMat);
+      armSide.position.set(ax, 0.48, 0);
+      armSide.castShadow = true;
+      const armCap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.075, 1.12), teakMat);
+      armCap.position.set(ax, 0.72, 0);
+      armCap.rotation.z = ax < 0 ? 0.12 : -0.12;
+      const goldInlay = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.96), goldTrimMat);
+      goldInlay.position.set(ax, 0.66, 0);
+      sofaGrp.add(armSide, armCap, goldInlay);
+    });
+
+    // Carved teak backrest crown rail
+    const backRail = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.62, 0.14), teakMat);
+    backRail.position.set(0, 0.68, 0.46);
+    const backCrown = new THREE.Mesh(new THREE.BoxGeometry(3.44, 0.07, 0.18), goldTrimMat);
+    backCrown.position.set(0, 1.01, 0.46);
+    sofaGrp.add(backRail, backCrown);
+
+    // 3 Plump woven silk seat cushions
+    [-1.0, 0, 1.0].forEach((cx) => {
+      const seatCushion = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.2, 0.88), silkCushionMat);
+      seatCushion.position.set(cx, 0.39, -0.02);
+      seatCushion.castShadow = true;
+      const backCushion = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.5, 0.22), silkMat);
+      backCushion.position.set(cx, 0.72, 0.32);
+      backCushion.rotation.x = -0.12;
+      sofaGrp.add(seatCushion, backCushion);
+    });
+
+    // Signature triangular silk bolster cushions ("mon khit") on each armrest!
+    const triGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.42, 3);
+    [-1.28, 1.28].forEach((bx) => {
+      const monKhit = new THREE.Mesh(triGeo, silkCushionMat);
+      monKhit.rotation.x = Math.PI / 2;
+      monKhit.rotation.z = Math.PI / 2;
+      monKhit.position.set(bx, 0.62, -0.04);
+      sofaGrp.add(monKhit);
+    });
+
+    // Gold & terracotta accent silk throw pillows
+    const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.12), goldPillowMat);
+    p1.position.set(-0.88, 0.66, 0.16);
+    p1.rotation.z = 0.16;
+    const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.12), coralPillowMat);
+    p2.position.set(0.88, 0.66, 0.16);
+    p2.rotation.z = -0.16;
+    sofaGrp.add(p1, p2);
+
+    sofaGrp.position.set(0, 0, 1.0);
+    sofaGrp.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        obj.userData.interact = 'sofa';
+        sofaHitMeshes.push(obj);
+      }
+    });
+    root.add(sofaGrp);
+
+    // Coffee table with ceramic tea set
     const tableTop = new THREE.Mesh(
-      new THREE.BoxGeometry(1.6, 0.08, 0.82),
-      makeMat(isCondo ? '#93C5FD' : '#A9764E', 0.18, 0.3, { transparent: isCondo, opacity: isCondo ? 0.72 : 1 })
+      new THREE.BoxGeometry(1.65, 0.08, 0.86),
+      makeMat(isCondo ? '#93C5FD' : '#A9764E', 0.18, 0.3, {
+        transparent: isCondo,
+        opacity: isCondo ? 0.72 : 1,
+      })
     );
-    tableTop.position.set(0, 0.42, -0.5);
+    tableTop.position.set(0, 0.42, -0.52);
     const tableBase = new THREE.Mesh(
       new THREE.BoxGeometry(1.24, 0.38, 0.48),
       makeMat('#1E293B', 0.4, 0.42)
     );
-    tableBase.position.set(0, 0.19, -0.5);
-    root.add(tableTop, tableBase);
+    tableBase.position.set(0, 0.19, -0.52);
+    const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.03, 14), goldTrimMat);
+    tray.position.set(-0.22, 0.475, -0.52);
+    const teapot = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), makeMat('#F8FAFC', 0.2, 0.1));
+    teapot.position.set(-0.22, 0.56, -0.52);
+    root.add(tableTop, tableBase, tray, teapot);
+
+    // Tower Fan & Floor Speaker & Warm Brass Floor Lamp & Split AC
+    const towerFanBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.05, 14), makeMat('#334155', 0.35, 0.4));
+    towerFanBase.position.set(3.25, 0.025, -0.4);
+    const towerFanBody = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.08, 12), makeMat('#E2E8F0', 0.3, 0.3));
+    towerFanBody.position.set(3.25, 0.58, -0.4);
+    const btSpeaker = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.88, 0.3), makeMat('#0F172A', 0.35, 0.45));
+    btSpeaker.position.set(-2.35, 0.44, -roomD / 2 + 0.52);
+    const spkRing = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.015, 8, 18), makeMat('#38BDF8', 0.2, 0.3, { emissive: '#38BDF8', emissiveIntensity: 0.7 }));
+    spkRing.position.set(-2.35, 0.6, -roomD / 2 + 0.68);
+    root.add(towerFanBase, towerFanBody, btSpeaker, spkRing);
+
+    addFloorLamp(-2.35, 1.05);
+    addFloorLamp(2.35, 1.05);
+    addSplitAC('left', 0.1);
 
     addFramedArt(INTERIOR_ARTWORKS[0], -3.65, 2.02, -roomD / 2 + 0.1, 1.45, 1.85, 0);
     addFramedArt(INTERIOR_ARTWORKS[1], 3.65, 2.02, -roomD / 2 + 0.1, 1.45, 1.85, 0);
@@ -584,16 +870,17 @@ export function buildHomeInterior(
     addPlant(4.6, -3.2, 1.1);
     addWindow('right', 1.2, 2.6, 2.0);
 
-    // Doors connecting Sala to ALL other independent rooms + city exit
+    // Doors connecting Sala to ALL other independent rooms + city exit + working wall light switch
     addDoorPortal('cuarto', 'Cuarto', 'left', -1.8, '#6D28D9');
     addDoorPortal('bano', 'Baño', 'left', 1.8, '#0284C7');
     addDoorPortal('cocina', 'Cocina', 'right', -1.8, '#D97706');
     addDoorPortal('comedor', 'Comedor', 'front', 2.4, '#0B6E69');
     addDoorPortal('exit', 'Salir', 'front', -2.4, '#B91C1C');
+    addLightSwitch('front', -1.35);
 
     colliders.push(
-      createBoxCollider(0, 1.0, 3.2, 1.05, 0.12),
-      createBoxCollider(0, -0.5, 1.6, 0.85, 0.12),
+      createBoxCollider(0, 1.0, 3.45, 1.12, 0.1),
+      createBoxCollider(0, -0.52, 1.65, 0.88, 0.12),
       createBoxCollider(0, -roomD / 2 + 0.46, 3.4, 0.65, 0.12)
     );
     spawnX = 0;
@@ -694,8 +981,8 @@ export function buildHomeInterior(
     bedGrp.position.set(0, 0, -roomD / 2 + 1.55);
     root.add(bedGrp);
 
-    // Twin modern floating nightstands + warm glowing brass bedside lamps
-    [-2.05, 2.05].forEach((nx) => {
+    // Twin modern floating nightstands + switch-controlled warm glowing brass bedside lamps + digital clock
+    [-2.05, 2.05].forEach((nx, idx) => {
       const stand = new THREE.Mesh(
         new THREE.BoxGeometry(0.72, 0.48, 0.56),
         makeMat(isCondo ? '#334155' : '#6F492C', 0.5, 0.1)
@@ -703,12 +990,18 @@ export function buildHomeInterior(
       stand.position.set(nx, 0.24, -roomD / 2 + 0.52);
       const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.22, 12), brassMat);
       lampBase.position.set(nx, 0.59, -roomD / 2 + 0.52);
-      const shade = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.14, 0.2, 0.26, 14),
-        makeMat('#FFFBEB', 0.5, 0.0, { emissive: '#FDE68A', emissiveIntensity: 0.9 })
-      );
+      const shadeMat = makeMat('#FFFBEB', 0.5, 0.0, { emissive: '#FDE68A', emissiveIntensity: 1.0 });
+      lampEmissiveMats.push(shadeMat);
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.26, 14), shadeMat);
       shade.position.set(nx, 0.84, -roomD / 2 + 0.52);
       root.add(stand, lampBase, shade);
+      if (idx === 1) {
+        const clock = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.09, 0.08), makeMat('#0F172A', 0.25, 0.4));
+        clock.position.set(nx - 0.16, 0.52, -roomD / 2 + 0.68);
+        const clockFace = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.055), new THREE.MeshBasicMaterial({ color: '#38BDF8' }));
+        clockFace.position.set(nx - 0.16, 0.52, -roomD / 2 + 0.725);
+        root.add(clock, clockFace);
+      }
     });
 
     // Large full-height mirrored Wardrobe Closet on the left wall
@@ -747,12 +1040,15 @@ export function buildHomeInterior(
     // Gorgeous framed artwork right above the tufted headboard + window
     addFramedArt(INTERIOR_ARTWORKS[3], -2.8, 2.08, -roomD / 2 + 0.1, 1.32, 1.72, 0);
     addFramedArt(INTERIOR_ARTWORKS[2], 0, 2.25, -roomD / 2 + 0.1, 1.95, 1.36, 0);
+    addSplitAC('left', 1.8);
+    addFloorLamp(3.8, -2.5);
     addWindow('right', 1.8, 2.5, 2.0);
     addPlant(-4.1, 2.8, 1.15);
     addPlant(3.8, 2.9, 0.95);
 
     addDoorPortal('sala', 'Sala', 'front', -1.8, '#0B6E69');
     addDoorPortal('bano', 'Baño', 'front', 1.8, '#0284C7');
+    addLightSwitch('front', -0.65);
 
     colliders.push(
       createBoxCollider(0, -roomD / 2 + 1.55, 2.8, 2.6, 0.1),
@@ -814,12 +1110,49 @@ export function buildHomeInterior(
       root.add(seat, leg);
     });
 
+    // Glossy ceramic backsplash strip behind kitchen counter
+    const kBackTileTex = createSeamlessPhotoTexture(bathWallTilesImg, 4, 0.85, '#E8EFF1', 'tile');
+    textures.push(kBackTileTex);
+    const backsplash = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.6, 0.98),
+      makeMat('#FFFFFF', 0.2, 0.08, { map: kBackTileTex })
+    );
+    backsplash.position.set(-0.6, 1.44, -roomD / 2 + 0.025);
+    root.add(backsplash);
+
+    // Full kitchen electrical appliances: Microwave, Espresso Coffee Maker, Digital Rice Cooker & Blender
+    const microwave = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.38, 0.44), makeMat('#334155', 0.28, 0.52));
+    microwave.position.set(-2.65, 1.15, -roomD / 2 + 0.42);
+    const mwDoor = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.28), makeMat('#0F172A', 0.1, 0.7));
+    mwDoor.position.set(-2.72, 1.15, -roomD / 2 + 0.645);
+    const coffeeMaker = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.44, 0.36), makeMat('#1E293B', 0.25, 0.55));
+    coffeeMaker.position.set(-1.6, 1.18, -roomD / 2 + 0.42);
+    const riceCooker = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.28, 16), makeMat('#F8FAFC', 0.25, 0.15));
+    riceCooker.position.set(-0.65, 1.1, -roomD / 2 + 0.42);
+    const blenderBase = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.18, 12), makeMat('#94A3B8', 0.25, 0.65));
+    blenderBase.position.set(2.1, 1.05, -roomD / 2 + 0.42);
+    const blenderJar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.08, 0.28, 12), makeMat('#BAE6FD', 0.1, 0.1, { transparent: true, opacity: 0.62 }));
+    blenderJar.position.set(2.1, 1.28, -roomD / 2 + 0.42);
+    root.add(microwave, mwDoor, coffeeMaker, riceCooker, blenderBase, blenderJar);
+
+    // Warm pendant lights over kitchen island
+    [-0.95, 0.55].forEach((px) => {
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.92, 6), makeMat('#1E293B', 0.5, 0.4));
+      cord.position.set(px, 3.38, 0);
+      const globeMat = makeMat('#FFFBEB', 0.25, 0.0, { emissive: '#FDE68A', emissiveIntensity: 1.0 });
+      lampEmissiveMats.push(globeMat);
+      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), globeMat);
+      globe.position.set(px, 2.86, 0);
+      root.add(cord, globe);
+    });
+
     addFramedArt(INTERIOR_ARTWORKS[3], -3.6, 1.98, 0.2, 1.1, 1.4, Math.PI / 2);
     addWindow('right', -0.4, 2.6, 1.8);
     addPlant(3.9, 2.6, 0.95);
 
     addDoorPortal('sala', 'Sala', 'front', -1.8, '#0B6E69');
     addDoorPortal('comedor', 'Comedor', 'front', 1.8, '#C88A1E');
+    addLightSwitch('front', -0.65);
 
     colliders.push(
       createBoxCollider(-0.6, -roomD / 2 + 0.45, 6.7, 0.85, 0.1),
@@ -865,20 +1198,33 @@ export function buildHomeInterior(
     sideboard.position.set(0, 0.4, -roomD / 2 + 0.38);
     root.add(sideboard);
 
-    // Linear brass pendant light suspended over dining table
-    const bar = new THREE.Mesh(
-      new THREE.BoxGeometry(2.4, 0.08, 0.16),
-      makeMat('#FEF3C7', 0.2, 0.4, { emissive: '#FDE68A', emissiveIntensity: 1.0 })
-    );
+    // Linear brass pendant light suspended over dining table (switch-controlled)
+    const dinLightMat = makeMat('#FEF3C7', 0.2, 0.4, {
+      emissive: '#FDE68A',
+      emissiveIntensity: 1.05,
+    });
+    lampEmissiveMats.push(dinLightMat);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 0.16), dinLightMat);
     bar.position.set(0, 2.75, -0.2);
     root.add(bar);
 
+    // Chilled water dispenser & fruit bowl on credenza
+    const dispenser = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.05, 0.42), makeMat('#F8FAFC', 0.25, 0.1));
+    dispenser.position.set(3.2, 0.525, -roomD / 2 + 0.42);
+    const waterJug = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.42, 14), makeMat('#7DD3FC', 0.12, 0.08, { transparent: true, opacity: 0.72 }));
+    waterJug.position.set(3.2, 1.26, -roomD / 2 + 0.42);
+    const fruitBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.16, 0.12, 14), makeMat('#D9A033', 0.3, 0.6));
+    fruitBowl.position.set(0.85, 0.86, -roomD / 2 + 0.38);
+    root.add(dispenser, waterJug, fruitBowl);
+
     addFramedArt(INTERIOR_ARTWORKS[2], 0, 2.05, -roomD / 2 + 0.1, 2.35, 1.55, 0);
+    addFloorLamp(-3.8, -1.6);
     addWindow('right', -0.2, 2.8, 2.05);
     addPlant(-3.8, -2.9, 1.15);
 
     addDoorPortal('sala', 'Sala', 'front', -1.8, '#0B6E69');
     addDoorPortal('cocina', 'Cocina', 'front', 1.8, '#D97706');
+    addLightSwitch('front', -0.65);
 
     colliders.push(
       createBoxCollider(0, -0.2, 3.5, 2.25, 0.1),
@@ -926,12 +1272,41 @@ export function buildHomeInterior(
     vanity.position.set(0, 0.39, -roomD / 2 + 0.42);
     const sinkTop = new THREE.Mesh(new THREE.BoxGeometry(2.36, 0.08, 0.68), stoneMat);
     sinkTop.position.set(0, 0.81, -roomD / 2 + 0.42);
-    const ledMirror = new THREE.Mesh(
-      new THREE.BoxGeometry(1.95, 1.05, 0.06),
-      makeMat('#E0F2FE', 0.08, 0.85, { emissive: '#BAE6FD', emissiveIntensity: 0.45 })
-    );
+    const ledMirrorMat = makeMat('#E0F2FE', 0.08, 0.85, {
+      emissive: '#BAE6FD',
+      emissiveIntensity: 0.6,
+    });
+    lampEmissiveMats.push(ledMirrorMat);
+    const ledMirror = new THREE.Mesh(new THREE.BoxGeometry(1.95, 1.05, 0.06), ledMirrorMat);
     ledMirror.position.set(0, 1.72, -roomD / 2 + 0.08);
     root.add(vanity, sinkTop, ledMirror);
+
+    // Warm wall vanity sconces flanking mirror (switch-controlled)
+    [-1.18, 1.18].forEach((sx) => {
+      const sconceMat = makeMat('#FFFBEB', 0.25, 0.0, { emissive: '#FDE68A', emissiveIntensity: 1.0 });
+      lampEmissiveMats.push(sconceMat);
+      const sconce = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.34, 12), sconceMat);
+      sconce.position.set(sx, 1.72, -roomD / 2 + 0.14);
+      root.add(sconce);
+    });
+
+    // Modern front-load automatic washing machine & heated chrome towel rack
+    const washer = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.92, 0.72), stoneMat);
+    washer.position.set(roomW / 2 - 0.56, 0.46, 1.45);
+    const washerDrum = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.24, 0.05, 18),
+      makeMat('#1E293B', 0.12, 0.7)
+    );
+    washerDrum.rotation.z = Math.PI / 2;
+    washerDrum.position.set(roomW / 2 - 0.94, 0.48, 1.45);
+    const washerPanel = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.62), makeMat('#CBD5E1', 0.3, 0.6));
+    washerPanel.position.set(roomW / 2 - 0.94, 0.82, 1.45);
+    const towelBar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.85, 8), chromeMat);
+    towelBar.rotation.x = Math.PI / 2;
+    towelBar.position.set(-roomW / 2 + 0.14, 1.38, 1.6);
+    const towel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.58, 0.48), makeMat('#0B6E69', 0.92, 0.0));
+    towel.position.set(-roomW / 2 + 0.17, 1.12, 1.6);
+    root.add(washer, washerDrum, washerPanel, towelBar, towel);
 
     // Modern porcelain toilet
     const wcBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 0.62), stoneMat);
@@ -940,16 +1315,18 @@ export function buildHomeInterior(
     wcTank.position.set(-roomW / 2 + 0.28, 0.65, 0.45);
     root.add(wcBase, wcTank);
 
-    addFramedArt(INTERIOR_ARTWORKS[3], roomW / 2 - 0.1, 1.9, 1.15, 0.96, 1.28, -Math.PI / 2);
+    addFramedArt(INTERIOR_ARTWORKS[3], roomW / 2 - 0.1, 1.9, 0.4, 0.96, 1.28, -Math.PI / 2);
     addPlant(-3.4, 2.2, 0.95);
 
     addDoorPortal('sala', 'Sala', 'front', -1.6, '#0B6E69');
     addDoorPortal('cuarto', 'Cuarto', 'front', 1.6, '#6D28D9');
+    addLightSwitch('front', -0.45);
 
     colliders.push(
       createBoxCollider(-2.3, -roomD / 2 + 0.78, 1.95, 1.02, 0.1),
       createBoxCollider(0, -roomD / 2 + 0.42, 2.4, 0.7, 0.1),
-      createBoxCollider(1.9, -roomD / 2 + 1.0, 0.18, 1.8, 0.1)
+      createBoxCollider(1.9, -roomD / 2 + 1.0, 0.18, 1.8, 0.1),
+      createBoxCollider(roomW / 2 - 0.56, 1.45, 0.8, 0.76, 0.08)
     );
     spawnX = 0;
     spawnZ = 1.6;
@@ -961,6 +1338,19 @@ export function buildHomeInterior(
   player.group.position.set(spawnX, 0, spawnZ);
   player.group.rotation.y = Math.PI;
   root.add(player.group);
+
+  const setLightsOn = (on: boolean) => {
+    roomPointLight.intensity = on ? 18 : 0.6;
+    lampEmissiveMats.forEach((m) => {
+      m.emissiveIntensity = on ? 1.05 : 0.04;
+    });
+    switchPaddles.forEach((p) => {
+      p.rotation.x = on ? -0.22 : 0.22;
+    });
+    switchLedMats.forEach((lm) => {
+      lm.color.set(on ? '#10B981' : '#EF4444');
+    });
+  };
 
   const updatePlayerAppearance = (app: CharacterAppearance) => {
     syncCharacterAppearance(player, app);
@@ -990,8 +1380,12 @@ export function buildHomeInterior(
     },
     player,
     tvHitMesh,
+    sofaHitMeshes,
+    switchHitMeshes,
+    sofaAnchor,
     artworkTargets,
     doorTargets,
+    setLightsOn,
     updatePlayerAppearance,
     dispose,
   };

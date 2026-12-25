@@ -20,6 +20,7 @@ import {
 } from '../data/names';
 import { LocalActivityItem } from '../data/localCatalog';
 import { getRegionById } from '../data/regions';
+import { StoreCatalogItem } from '../data/storeCatalog';
 import { ACCESSORIES, OUTFITS, SHORT_COURSES } from '../data/worldMeta';
 import {
   CharacterAppearance,
@@ -1497,6 +1498,43 @@ export function useGameStore() {
     [state.ownedAssetIds, state.baht, flash]
   );
 
+  const buyStoreItem = useCallback(
+    (item: StoreCatalogItem) => {
+      if (!item.consumable && state.ownedAssetIds.includes(item.id)) {
+        flash(`Ya tienes ${item.name} en tu hogar.`, 'neutral');
+        return;
+      }
+      if (state.baht < item.price) {
+        flash(`Necesitas ${formatBaht(item.price)} para comprar ${item.name}.`, 'warning');
+        return;
+      }
+      setState((prev) => ({
+        ...prev,
+        baht: prev.baht - item.price,
+        ownedAssetIds: item.consumable
+          ? prev.ownedAssetIds
+          : [...prev.ownedAssetIds, item.id],
+        stats: item.stats ? applyStatDelta(prev.stats, item.stats) : prev.stats,
+        logs: appendLog(
+          prev.logs,
+          prev.day,
+          item.shelfId === 'dealer_bay'
+            ? `Adquiriste en el concesionario: ${item.name}.`
+            : `Compraste en la tienda: ${item.name}.`,
+          `-${formatBaht(item.price)}`,
+          item.shelfId === 'dealer_bay' ? 'gold' : 'positive'
+        ),
+      }));
+      flash(
+        item.shelfId === 'dealer_bay'
+          ? `¡Vehículo adquirido: ${item.name}!`
+          : `${item.name} comprado`,
+        item.shelfId === 'dealer_bay' ? 'gold' : 'positive'
+      );
+    },
+    [state.ownedAssetIds, state.baht, flash]
+  );
+
   return {
     state,
     notice,
@@ -1532,6 +1570,7 @@ export function useGameStore() {
     performLocalActivity,
     performParkSpot,
     buyNeighborhoodHome,
+    buyStoreItem,
     updateDockPrefs,
     resetLife,
     exportSave,

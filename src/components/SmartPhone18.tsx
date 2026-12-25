@@ -72,7 +72,7 @@ interface SmartPhone18Props {
   isOpen: boolean;
   onToggleOpen: (open: boolean) => void;
   state: GameState;
-  activeScene: 'city' | 'park' | 'fairground' | 'home';
+  activeScene: 'city' | 'park' | 'fairground' | 'home' | 'store';
   lightingMood: LightingMood;
   onChangeMood: (mood: LightingMood) => void;
   onDispatchPolice: (unit: 'royal' | 'tourist', reason: string) => void;
@@ -441,11 +441,13 @@ export const SmartPhone18: React.FC<SmartPhone18Props> = ({
     const sceneLabel =
       activeScene === 'home'
         ? 'Mi Residencia 3D'
-        : activeScene === 'fairground'
-          ? 'Feria de Juegos'
-          : activeScene === 'park'
-            ? 'Paseo Lumpini'
-            : 'Centro Siam';
+        : activeScene === 'store'
+          ? 'Tienda y Autos 3D'
+          : activeScene === 'fairground'
+            ? 'Feria de Juegos'
+            : activeScene === 'park'
+              ? 'Paseo Lumpini'
+              : 'Centro Siam';
     const moodLabel = lightingMood === 'night' ? 'Noche estrellada' : lightingMood === 'dusk' ? 'Atardecer' : 'Día soleado';
     const entry: PhonePhoto = {
       id: `ph_${Date.now()}`,
@@ -657,11 +659,13 @@ export const SmartPhone18: React.FC<SmartPhone18Props> = ({
                     Día {state.day} ·{' '}
                     {activeScene === 'home'
                       ? 'Mi Casa 3D'
-                      : activeScene === 'park'
-                        ? 'Paseo Lumpini'
-                        : activeScene === 'fairground'
-                          ? 'Feria 3D'
-                          : 'Ciudad Siam'}
+                      : activeScene === 'store'
+                        ? 'Tienda y Autos'
+                        : activeScene === 'park'
+                          ? 'Paseo Lumpini'
+                          : activeScene === 'fairground'
+                            ? 'Feria 3D'
+                            : 'Ciudad Siam'}
                   </div>
                 </div>
 

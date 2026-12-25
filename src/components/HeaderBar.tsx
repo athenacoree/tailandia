@@ -6,6 +6,7 @@ import {
   Moon,
   MoreHorizontal,
   Smartphone,
+  Store,
   Sun,
   Sunset,
   X,
@@ -27,6 +28,7 @@ interface HeaderBarProps {
   speedMode: WalkSpeedMode;
   onChangeSpeedMode: (mode: WalkSpeedMode) => void;
   onOpenPhone: () => void;
+  onOpenStore?: () => void;
   phoneActive?: boolean;
 }
 
@@ -53,6 +55,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   speedMode,
   onChangeSpeedMode,
   onOpenPhone,
+  onOpenStore,
   phoneActive = false,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -68,11 +71,11 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
   return (
     <>
-      <header className="pointer-events-none fixed top-3 right-3 left-3 z-30 flex items-center justify-between gap-2 select-none">
+      <header className="pointer-events-none fixed top-2.5 right-2.5 left-2.5 z-30 flex items-center justify-between gap-1.5 select-none sm:top-3 sm:right-3 sm:left-3 sm:gap-2">
         {/* Left iOS Bubble: Brand + Place */}
-        <div className="nav-pill-glass pointer-events-auto flex h-11 min-w-0 shrink-0 items-center gap-2 rounded-full px-3.5 sm:px-4">
-          <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#0B6E69] shadow-[0_0_0_3px_rgba(11,110,105,0.16)]" />
-          <span className="text-[13.5px] font-bold tracking-tight text-slate-900 whitespace-nowrap sm:text-[15px]">
+        <div className="nav-pill-glass pointer-events-auto flex h-10 min-w-0 shrink-0 items-center gap-1.5 rounded-full px-2.5 sm:h-11 sm:gap-2 sm:px-4">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-[#0B6E69] shadow-[0_0_0_3px_rgba(11,110,105,0.16)] sm:h-2.5 sm:w-2.5" />
+          <span className="text-[12.5px] font-bold tracking-tight text-slate-900 whitespace-nowrap sm:text-[15px]">
             Sawasdee
           </span>
           <span className="hidden h-3.5 w-px bg-slate-900/12 md:inline-block" />
@@ -82,21 +85,21 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         </div>
 
         {/* Center iOS Bubble: Money & Day */}
-        <div className="nav-pill-glass pointer-events-auto flex h-11 min-w-0 items-center gap-2 rounded-full px-3 sm:px-4">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#C88A1E]/14 text-[#A97114]">
-            <Coins className="h-3.5 w-3.5" />
+        <div className="nav-pill-glass pointer-events-auto flex h-10 min-w-0 items-center gap-1.5 rounded-full px-2.5 sm:h-11 sm:gap-2 sm:px-4">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#C88A1E]/14 text-[#A97114] sm:h-6 sm:w-6">
+            <Coins className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
           </span>
-          <span className="font-mono-num text-[12.5px] font-bold text-slate-900 whitespace-nowrap sm:text-[13.5px]">
+          <span className="font-mono-num text-[11.5px] font-bold text-slate-900 whitespace-nowrap sm:text-[13.5px]">
             {formatBaht(baht)}
           </span>
-          <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-slate-900/12" />
-          <span className="font-mono-num text-[11.5px] font-semibold text-slate-600 whitespace-nowrap sm:text-xs">
-            Día {day}
+          <span aria-hidden="true" className="hidden h-3.5 w-px shrink-0 bg-slate-900/12 min-[400px]:inline-block" />
+          <span className="font-mono-num hidden text-[11px] font-semibold text-slate-600 whitespace-nowrap min-[400px]:inline sm:text-xs">
+            D{day}
           </span>
         </div>
 
-        {/* Right iOS Bubbles: Install + Next Day + 3-dots Quick Options (Clima, Velocidad, Teléfono) */}
-        <div className="pointer-events-auto flex shrink-0 items-center gap-1.5">
+        {/* Right iOS Bubbles: Install + Next Day + 3-dots Quick Options (Clima, Velocidad, Tienda, Teléfono) */}
+        <div className="pointer-events-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
           <PWAInstallButton />
 
           <button
@@ -104,7 +107,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             onClick={onAdvanceDay}
             title="Siguiente día"
             aria-label="Avanzar al siguiente día"
-            className="tap-spring inline-flex h-11 items-center gap-1.5 rounded-full bg-[#0B6E69] px-3 text-xs font-semibold text-white shadow-[0_8px_22px_-8px_rgba(11,110,105,0.65)] ring-1 ring-white/45 hover:bg-[#095955] whitespace-nowrap sm:px-3.5"
+            className="tap-spring inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0B6E69] px-2.5 text-xs font-semibold text-white shadow-[0_8px_22px_-8px_rgba(11,110,105,0.65)] ring-1 ring-white/45 hover:bg-[#095955] whitespace-nowrap sm:h-11 sm:px-3.5"
           >
             <CalendarPlus className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Día +1</span>
@@ -115,7 +118,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             onClick={() => setMenuOpen((v) => !v)}
             aria-label="Opciones rápidas: clima, velocidad y teléfono"
             aria-expanded={menuOpen}
-            className={`tap-spring relative flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
+            className={`tap-spring relative flex h-10 w-10 items-center justify-center rounded-full transition-colors sm:h-11 sm:w-11 ${
               menuOpen
                 ? 'bg-[#0B6E69] text-white shadow-[0_8px_22px_-8px_rgba(11,110,105,0.65)] ring-1 ring-white/45'
                 : 'nav-pill-glass text-slate-800 hover:bg-white'
@@ -123,7 +126,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           >
             <MoreHorizontal className="h-[18px] w-[18px]" />
             {phoneActive && !menuOpen && (
-              <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white" />
+              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white sm:top-2 sm:right-2" />
             )}
           </button>
         </div>
@@ -183,6 +186,28 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               </span>
             </span>
           </button>
+
+          {/* Standalone 3D Store & Dealership Quick Bubble */}
+          {onOpenStore && (
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                onOpenStore();
+              }}
+              className="tap-spring flex w-full items-center gap-3 rounded-2xl bg-[#C88A1E] px-3.5 py-2.5 text-left text-white shadow-sm hover:bg-[#AE7617]"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/18">
+                <Store className="h-4 w-4 text-white" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-bold leading-tight">Tienda y Autos</span>
+                <span className="block truncate text-[10.5px] text-white/85">
+                  Estantes · Electro · Concesionario
+                </span>
+              </span>
+            </button>
+          )}
 
           {/* Clima / Cielo (outdoor 3D scenes) */}
           {showLightingControls && (

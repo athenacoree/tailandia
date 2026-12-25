@@ -15,6 +15,7 @@ import {
   MoreHorizontal,
   Shirt,
   Sparkles,
+  Store,
   Trees,
   Users,
   X,
@@ -23,6 +24,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 
 export type DockMenuAction =
   | 'enter_park'
+  | 'enter_store'
   | 'overview'
   | 'housing'
   | 'wardrobe'
@@ -59,8 +61,9 @@ interface MenuItemDef {
   accentClass: string;
 }
 
-// 12 functions -> 4 clean pages of strictly 3 independent floating bubbles
+// 13 functions -> clean pages of strictly 3 independent floating bubbles
 const MENU_ITEMS: MenuItemDef[] = [
+  { id: 'enter_store', label: 'Tienda y autos', icon: Store, accentClass: 'text-[#C65341]' },
   { id: 'enter_park', label: 'Parque 3D', icon: Trees, accentClass: 'text-[#0B6E69]' },
   { id: 'housing', label: 'Casas y villas', icon: Home, accentClass: 'text-[#0B6E69]' },
   { id: 'wardrobe', label: 'Ropa y estilo', icon: Shirt, accentClass: 'text-[#0B6E69]' },
