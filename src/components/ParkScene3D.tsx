@@ -25,6 +25,7 @@ import {
 interface ParkScene3DProps {
   appearance: CharacterAppearance;
   lightingMood: LightingMood;
+  speedMode?: WalkSpeedMode;
   baht: number;
   onPerformSpot: (spot: ParkSpotMeta) => void;
   onEnterFairground: () => void;
@@ -44,6 +45,7 @@ const _mouse = new THREE.Vector2();
 export const ParkScene3D: React.FC<ParkScene3DProps> = ({
   appearance,
   lightingMood,
+  speedMode = 'fast',
   baht,
   onPerformSpot,
   onEnterFairground,
@@ -75,7 +77,6 @@ export const ParkScene3D: React.FC<ParkScene3DProps> = ({
   const labelElsRef = useRef<Map<ParkSpotId, HTMLButtonElement>>(new Map());
 
   const [cameraMode, setCameraMode] = useState<CameraMode>('orbit');
-  const [speedMode, setSpeedMode] = useState<WalkSpeedMode>('fast');
   const [skating, setSkating] = useState(false);
   const [selectedSpot, setSelectedSpot] = useState<ParkSpotMeta | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
@@ -712,7 +713,7 @@ export const ParkScene3D: React.FC<ParkScene3DProps> = ({
       <div ref={mountRef} className="h-full w-full touch-none" />
 
       {/* Top-left actions: Exit to City + Enter Separate Tourist Fairground mini-map */}
-      <div className="fixed top-16 left-4 z-20 flex flex-wrap items-center gap-2">
+      <div className="fixed top-[68px] left-3 z-20 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={onExitPark}
@@ -738,8 +739,6 @@ export const ParkScene3D: React.FC<ParkScene3DProps> = ({
         onJoystickMove={(x, y) => {
           joystickRef.current = { x, y };
         }}
-        speedMode={speedMode}
-        onChangeSpeedMode={setSpeedMode}
         ridingLabel={skating ? 'Patinando en Skatepark' : null}
         onExitRide={() => {
           setSkating(false);

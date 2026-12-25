@@ -1,7 +1,19 @@
-import React from 'react';
-import { CalendarPlus } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  CalendarPlus,
+  Coins,
+  Gauge,
+  Moon,
+  MoreHorizontal,
+  Smartphone,
+  Sun,
+  Sunset,
+  X,
+} from 'lucide-react';
 import { formatBaht } from '../hooks/useGameStore';
+import type { LightingMood } from './MiradorView';
 import { PWAInstallButton } from './PWAInstallButton';
+import type { WalkSpeedMode } from './SceneControlsHUD';
 
 interface HeaderBarProps {
   baht: number;
@@ -9,56 +21,230 @@ interface HeaderBarProps {
   socialClassLabel: string;
   onAdvanceDay: () => void;
   overWebGL?: boolean;
+  lightingMood: LightingMood;
+  onChangeLightingMood: (mood: LightingMood) => void;
+  showLightingControls?: boolean;
+  speedMode: WalkSpeedMode;
+  onChangeSpeedMode: (mode: WalkSpeedMode) => void;
+  onOpenPhone: () => void;
+  phoneActive?: boolean;
 }
+
+const SPEED_OPTIONS: { id: WalkSpeedMode; label: string; activeClass: string }[] = [
+  { id: 'calm', label: 'Calmado', activeClass: 'bg-[#0B6E69] text-white shadow-xs' },
+  { id: 'fast', label: 'Rápido', activeClass: 'bg-[#C88A1E] text-white shadow-xs' },
+  { id: 'run', label: 'Correr', activeClass: 'bg-[#C65341] text-white shadow-xs' },
+];
+
+const MOOD_OPTIONS: { id: LightingMood; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'day', label: 'Día', icon: Sun },
+  { id: 'dusk', label: 'Tarde', icon: Sunset },
+  { id: 'night', label: 'Noche', icon: Moon },
+];
 
 export const HeaderBar: React.FC<HeaderBarProps> = ({
   baht,
   day,
   socialClassLabel,
   onAdvanceDay,
-  overWebGL = false,
+  lightingMood,
+  onChangeLightingMood,
+  showLightingControls = true,
+  speedMode,
+  onChangeSpeedMode,
+  onOpenPhone,
+  phoneActive = false,
 }) => {
-  return (
-    <header
-      className={`sticky top-0 z-30 border-b border-white/75 ${
-        overWebGL
-          ? 'bg-white/78 shadow-[0_6px_22px_-12px_rgba(10,48,56,0.2)]'
-          : 'bg-[#F4F8F9]/92 shadow-[0_1px_0_rgba(15,23,42,0.06)]'
-      }`}
-    >
-      <div className="mx-auto flex h-13 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-        {/* Zone 1: Single text wordmark */}
-        <span className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 sm:text-lg">
-          Sawasdee
-        </span>
+  const [menuOpen, setMenuOpen] = useState(false);
 
-        {/* Zone 2: Clean unboxed live metadata */}
-        <div className="flex min-w-0 items-center gap-2 text-xs text-slate-600 sm:text-sm whitespace-nowrap">
-          <span className="font-mono-num font-semibold text-slate-900">{formatBaht(baht)}</span>
-          <span aria-hidden="true" className="hidden text-slate-300 sm:inline">
-            ·
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
+  return (
+    <>
+      <header className="pointer-events-none fixed top-3 right-3 left-3 z-30 flex items-center justify-between gap-2 select-none">
+        {/* Left iOS Bubble: Brand + Place */}
+        <div className="nav-pill-glass pointer-events-auto flex h-11 min-w-0 shrink-0 items-center gap-2 rounded-full px-3.5 sm:px-4">
+          <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#0B6E69] shadow-[0_0_0_3px_rgba(11,110,105,0.16)]" />
+          <span className="text-[13.5px] font-bold tracking-tight text-slate-900 whitespace-nowrap sm:text-[15px]">
+            Sawasdee
           </span>
-          <span className="hidden truncate text-slate-600 sm:inline">{socialClassLabel}</span>
-          <span aria-hidden="true" className="text-slate-300">
-            ·
+          <span className="hidden h-3.5 w-px bg-slate-900/12 md:inline-block" />
+          <span className="hidden max-w-[140px] truncate text-xs font-medium text-slate-600 md:inline">
+            {socialClassLabel}
           </span>
-          <span className="font-mono-num text-slate-600">Día {day}</span>
         </div>
 
-        {/* Zone 3: Single primary action + install trigger when available */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Center iOS Bubble: Money & Day */}
+        <div className="nav-pill-glass pointer-events-auto flex h-11 min-w-0 items-center gap-2 rounded-full px-3 sm:px-4">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#C88A1E]/14 text-[#A97114]">
+            <Coins className="h-3.5 w-3.5" />
+          </span>
+          <span className="font-mono-num text-[12.5px] font-bold text-slate-900 whitespace-nowrap sm:text-[13.5px]">
+            {formatBaht(baht)}
+          </span>
+          <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-slate-900/12" />
+          <span className="font-mono-num text-[11.5px] font-semibold text-slate-600 whitespace-nowrap sm:text-xs">
+            Día {day}
+          </span>
+        </div>
+
+        {/* Right iOS Bubbles: Install + Next Day + 3-dots Quick Options (Clima, Velocidad, Teléfono) */}
+        <div className="pointer-events-auto flex shrink-0 items-center gap-1.5">
           <PWAInstallButton />
+
           <button
             type="button"
             onClick={onAdvanceDay}
-            className="tap-spring inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#0B6E69] px-3 text-xs font-semibold text-white hover:bg-[#095955] whitespace-nowrap shrink-0"
+            title="Siguiente día"
+            aria-label="Avanzar al siguiente día"
+            className="tap-spring inline-flex h-11 items-center gap-1.5 rounded-full bg-[#0B6E69] px-3 text-xs font-semibold text-white shadow-[0_8px_22px_-8px_rgba(11,110,105,0.65)] ring-1 ring-white/45 hover:bg-[#095955] whitespace-nowrap sm:px-3.5"
           >
             <CalendarPlus className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Siguiente día</span>
-            <span className="sm:hidden">Día +1</span>
+            <span className="hidden sm:inline">Día +1</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-label="Opciones rápidas: clima, velocidad y teléfono"
+            aria-expanded={menuOpen}
+            className={`tap-spring relative flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
+              menuOpen
+                ? 'bg-[#0B6E69] text-white shadow-[0_8px_22px_-8px_rgba(11,110,105,0.65)] ring-1 ring-white/45'
+                : 'nav-pill-glass text-slate-800 hover:bg-white'
+            }`}
+          >
+            <MoreHorizontal className="h-[18px] w-[18px]" />
+            {phoneActive && !menuOpen && (
+              <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white" />
+            )}
           </button>
         </div>
-      </div>
-    </header>
+      </header>
+
+      {/* Tap-outside catcher for the quick-options iOS panel */}
+      {menuOpen && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-30"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
+
+      {/* Compact iOS Floating Bubble Panel (Teléfono + Clima + Velocidad) */}
+      {menuOpen && (
+        <div
+          role="dialog"
+          aria-label="Clima, velocidad y teléfono"
+          className="anim-bubble fixed top-[64px] right-3 z-40 flex w-[256px] flex-col gap-2.5 rounded-[26px] p-3.5 text-slate-900 shadow-[0_20px_48px_-14px_rgba(10,48,56,0.3)]"
+          style={{
+            background:
+              'linear-gradient(155deg, rgba(255,255,255,0.92) 0%, rgba(238,247,249,0.88) 100%)',
+            border: '1px solid rgba(255,255,255,0.95)',
+          }}
+        >
+          <div className="flex items-center justify-between px-0.5">
+            <span className="text-[11px] font-bold tracking-wide text-slate-500 uppercase">
+              Ajustes rápidos
+            </span>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(false)}
+              aria-label="Cerrar menú rápido"
+              className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900/6 text-slate-600 hover:bg-slate-900/12"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {/* iPhone 18 Quick Bubble */}
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              onOpenPhone();
+            }}
+            className="tap-spring flex w-full items-center gap-3 rounded-2xl bg-slate-900 px-3.5 py-2.5 text-left text-white shadow-sm hover:bg-slate-800"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/14">
+              <Smartphone className="h-4 w-4 text-white" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-bold leading-tight">iPhone 18</span>
+              <span className="block truncate text-[10.5px] text-white/70">
+                191 · Cámara · YouTube · SMS
+              </span>
+            </span>
+          </button>
+
+          {/* Clima / Cielo (outdoor 3D scenes) */}
+          {showLightingControls && (
+            <div className="space-y-1.5 rounded-2xl bg-white/75 p-2.5 ring-1 ring-slate-900/6">
+              <div className="flex items-center gap-1.5 px-0.5 text-[11px] font-semibold text-slate-700">
+                <Sun className="h-3.5 w-3.5 text-[#C88A1E]" />
+                <span>Clima / Cielo</span>
+              </div>
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-900/5 p-1">
+                {MOOD_OPTIONS.map((m) => {
+                  const Icon = m.icon;
+                  const active = lightingMood === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => onChangeLightingMood(m.id)}
+                      className={`tap-spring flex flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 text-[10.5px] font-bold transition-colors ${
+                        active
+                          ? 'bg-[#0B6E69] text-white shadow-xs'
+                          : 'text-slate-700 hover:bg-white/80'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      <span>{m.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Velocidad del personaje */}
+          <div className="space-y-1.5 rounded-2xl bg-white/75 p-2.5 ring-1 ring-slate-900/6">
+            <div className="flex items-center gap-1.5 px-0.5 text-[11px] font-semibold text-slate-700">
+              <Gauge className="h-3.5 w-3.5 text-[#0B6E69]" />
+              <span>Velocidad al caminar</span>
+            </div>
+            <div
+              className="grid grid-cols-3 gap-1 rounded-xl bg-slate-900/5 p-1"
+              role="group"
+              aria-label="Velocidad del personaje"
+            >
+              {SPEED_OPTIONS.map((opt) => {
+                const active = speedMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onChangeSpeedMode(opt.id)}
+                    className={`tap-spring rounded-lg py-1.5 text-[10.5px] font-bold transition-colors whitespace-nowrap ${
+                      active ? opt.activeClass : 'text-slate-700 hover:bg-white/80'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 };

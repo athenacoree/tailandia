@@ -31,6 +31,7 @@ interface HomeInteriorScene3DProps {
   kind: InteriorKind;
   title: string;
   appearance: CharacterAppearance;
+  speedMode?: WalkSpeedMode;
   holdingPhone?: boolean;
   onExitHome: () => void;
 }
@@ -44,13 +45,14 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   kind,
   title,
   appearance,
+  speedMode = 'fast',
   holdingPhone = false,
   onExitHome,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const handlesRef = useRef<HomeInteriorHandles | null>(null);
-  const cameraModeRef = useRef<CameraMode>('orbit');
-  const speedModeRef = useRef<WalkSpeedMode>('fast');
+  const cameraModeRef = useRef<CameraMode>('first');
+  const speedModeRef = useRef<WalkSpeedMode>(speedMode);
   const holdingPhoneRef = useRef(holdingPhone);
   const onExitRef = useRef(onExitHome);
   const joystickRef = useRef({ x: 0, y: 0 });
@@ -61,8 +63,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   const prevIsFPRef = useRef(false);
 
   const [activeRoom, setActiveRoom] = useState<HomeRoomId>('sala');
-  const [cameraMode, setCameraMode] = useState<CameraMode>('orbit');
-  const [speedMode, setSpeedMode] = useState<WalkSpeedMode>('fast');
+  const [cameraMode, setCameraMode] = useState<CameraMode>('first');
   const [tvOpen, setTvOpen] = useState(false);
   const [activeArt, setActiveArt] = useState<InteriorArtworkMeta | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
@@ -486,7 +487,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
       <div ref={mountRef} className="h-full w-full touch-none" />
 
       {/* Top-left actions: Exit to City + Smart TV YouTube (when in Sala) + Independent Room Switcher */}
-      <div className="fixed top-16 left-4 z-20 flex flex-col items-start gap-2">
+      <div className="fixed top-[68px] left-3 z-20 flex flex-col items-start gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -545,8 +546,6 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
         onJoystickMove={(x, y) => {
           joystickRef.current = { x, y };
         }}
-        speedMode={speedMode}
-        onChangeSpeedMode={setSpeedMode}
       />
 
       {/* Artwork detail card */}

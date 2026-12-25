@@ -23,6 +23,7 @@ import {
 interface CityScene3DProps {
   appearance: CharacterAppearance;
   lightingMood: LightingMood;
+  speedMode?: WalkSpeedMode;
   onSelectBuilding: (building: CityBuildingMeta) => void;
   focusBuildingId?: CityBuildingId | null;
   holdingPhone?: boolean;
@@ -40,6 +41,7 @@ const _mouse = new THREE.Vector2();
 export const CityScene3D: React.FC<CityScene3DProps> = ({
   appearance,
   lightingMood,
+  speedMode = 'fast',
   onSelectBuilding,
   focusBuildingId,
   holdingPhone = false,
@@ -66,7 +68,6 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
   const rippleLifeRef = useRef(0);
   const labelElsRef = useRef<Map<CityBuildingId, HTMLButtonElement>>(new Map());
   const [cameraMode, setCameraMode] = useState<CameraMode>('orbit');
-  const [speedMode, setSpeedMode] = useState<WalkSpeedMode>('fast');
   const [webglFailed, setWebglFailed] = useState(false);
 
   onSelectRef.current = onSelectBuilding;
@@ -704,8 +705,6 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
         onJoystickMove={(x, y) => {
           joystickRef.current = { x, y };
         }}
-        speedMode={speedMode}
-        onChangeSpeedMode={setSpeedMode}
       />
 
       <div className="pointer-events-none absolute inset-0 overflow-hidden">

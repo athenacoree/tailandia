@@ -1,10 +1,11 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
-import { Moon, Smartphone, Sun, Sunset, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { DockMenuAction, DockNotification, GlassNavDock } from './components/GlassNavDock';
 import { HeaderBar } from './components/HeaderBar';
 import type { LocalSheetKind } from './components/LocalThingsSheet';
 import type { LightingMood } from './components/MiradorView';
 import { OfflineToast } from './components/OfflineToast';
+import type { WalkSpeedMode } from './components/SceneControlsHUD';
 import { getSocialClass } from './data/worldMeta';
 import { useGameStore } from './hooks/useGameStore';
 import { CityBuildingId, CityBuildingMeta, TabId } from './types/game';
@@ -117,6 +118,7 @@ export default function App() {
   const [policeDismissId, setPoliceDismissId] = useState(0);
   const [lastSeenLogCount, setLastSeenLogCount] = useState<number>(state.logs.length);
   const [lightingMood, setLightingMood] = useState<LightingMood>('day');
+  const [speedMode, setSpeedMode] = useState<WalkSpeedMode>('fast');
   const socialClass = getSocialClass(
     state.baht,
     state.savingsBaht,
@@ -278,6 +280,7 @@ export default function App() {
               key="city-room"
               appearance={state.appearance}
               lightingMood={lightingMood}
+              speedMode={speedMode}
               onSelectBuilding={handleSelectBuilding}
               focusBuildingId={focusBuildingId}
               holdingPhone={phoneOpen}
@@ -297,6 +300,7 @@ export default function App() {
               key="park-room"
               appearance={state.appearance}
               lightingMood={lightingMood}
+              speedMode={speedMode}
               baht={state.baht}
               onPerformSpot={performParkSpot}
               onEnterFairground={enterFairgroundRoom}
@@ -318,6 +322,7 @@ export default function App() {
               key="fairground-room"
               appearance={state.appearance}
               lightingMood={lightingMood}
+              speedMode={speedMode}
               baht={state.baht}
               onPerformSpot={performParkSpot}
               onBackToPark={enterParkRoom}
@@ -339,6 +344,7 @@ export default function App() {
               kind={homeState.kind}
               title={homeState.title}
               appearance={state.appearance}
+              speedMode={speedMode}
               holdingPhone={phoneOpen}
               onExitHome={exitParkRoom}
             />
@@ -346,7 +352,7 @@ export default function App() {
         )}
       </div>
 
-      {/* Minimal top HUD (no backdrop-filter over WebGL) */}
+      {/* iOS-style floating bubble top HUD with 3-dot quick panel (Clima, Velocidad, iPhone 18) */}
       <HeaderBar
         baht={state.baht}
         day={state.day}
@@ -363,37 +369,17 @@ export default function App() {
         }
         onAdvanceDay={advanceDay}
         overWebGL={!activeSheet}
+        lightingMood={lightingMood}
+        onChangeLightingMood={setLightingMood}
+        showLightingControls={activeScene !== 'home'}
+        speedMode={speedMode}
+        onChangeSpeedMode={setSpeedMode}
+        onOpenPhone={() => {
+          setPhoneLoaded(true);
+          setPhoneOpen(true);
+        }}
+        phoneActive={phoneOpen}
       />
-
-      {/* Compact live Sun / Sunset / Cratered Moon sky switcher over outdoor 3D scenes */}
-      {!activeSheet && activeScene !== 'home' && (
-        <div className="fixed top-28 right-4 z-20 flex flex-col gap-1">
-          <div className="nav-pill-glass flex items-center gap-0.5 rounded-full p-1">
-            {[
-              { id: 'day', label: 'Día', icon: Sun },
-              { id: 'dusk', label: 'Tarde', icon: Sunset },
-              { id: 'night', label: 'Noche', icon: Moon },
-            ].map((m) => {
-              const Icon = m.icon;
-              const active = lightingMood === m.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  title={m.label}
-                  aria-label={`Cambiar cielo a ${m.label}`}
-                  onClick={() => setLightingMood(m.id as LightingMood)}
-                  className={`tap-spring flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
-                    active ? 'bg-[#0B6E69] text-white' : 'text-slate-700 hover:bg-white/80'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       <OfflineToast />
 
@@ -581,27 +567,12 @@ export default function App() {
         </div>
       )}
 
-      {/* Interactive Titanium iPhone 18 Pro (lazy-loaded on first tap to keep initial bundle ultra-fast) */}
-      {!phoneLoaded ? (
-        <button
-          type="button"
-          onClick={() => {
-            setPhoneLoaded(true);
-            setPhoneOpen(true);
-          }}
-          aria-label="Abrir iPhone 18"
-          className="nav-pill-glass tap-spring fixed right-4 bottom-20 z-30 flex items-center gap-2 rounded-full px-3.5 py-2.5 text-slate-900 shadow-[0_10px_28px_rgba(15,42,52,0.22)] hover:bg-white sm:bottom-6 sm:right-5"
-        >
-          <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-slate-900 text-white">
-            <Smartphone className="h-3.5 w-3.5" />
-          </span>
-          <span className="text-xs font-bold tracking-tight">iPhone 18</span>
-        </button>
-      ) : (
+      {/* Interactive Titanium iPhone 18 Pro (opened cleanly from the top 3-dot iOS menu) */}
+      {phoneLoaded && (
         <Suspense
           fallback={
             phoneOpen ? (
-              <div className="nav-pill-glass fixed right-4 bottom-20 z-30 rounded-full px-4 py-2 text-xs font-semibold text-[#0B6E69] sm:right-5 sm:bottom-6">
+              <div className="nav-pill-glass fixed top-[68px] right-3 z-40 rounded-full px-4 py-2 text-xs font-semibold text-[#0B6E69]">
                 Abriendo iPhone 18…
               </div>
             ) : null

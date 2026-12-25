@@ -4,16 +4,18 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
 
-// Register service worker safely so subpath/static hosts never fail startup
-try {
-  registerSW({
-    immediate: false,
-    onRegisterError: () => {
-      // Silently ignore SW registration errors in restricted or subpath environments
-    },
-  });
-} catch {
-  // Ignore if serviceWorker is unsupported
+// Register service worker safely only in production builds (never against Vite dev server)
+if (import.meta.env.PROD) {
+  try {
+    registerSW({
+      immediate: false,
+      onRegisterError: () => {
+        // Silently ignore SW registration errors in restricted or subpath environments
+      },
+    });
+  } catch {
+    // Ignore if serviceWorker is unsupported
+  }
 }
 
 class AppErrorBoundary extends React.Component<

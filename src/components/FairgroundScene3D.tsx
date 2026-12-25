@@ -26,6 +26,7 @@ import {
 interface FairgroundScene3DProps {
   appearance: CharacterAppearance;
   lightingMood: LightingMood;
+  speedMode?: WalkSpeedMode;
   baht: number;
   onPerformSpot: (spot: FairgroundSpotMeta) => void;
   onBackToPark: () => void;
@@ -47,6 +48,7 @@ const _mouse = new THREE.Vector2();
 export const FairgroundScene3D: React.FC<FairgroundScene3DProps> = ({
   appearance,
   lightingMood,
+  speedMode = 'fast',
   baht,
   onPerformSpot,
   onBackToPark,
@@ -76,7 +78,6 @@ export const FairgroundScene3D: React.FC<FairgroundScene3DProps> = ({
   const labelElsRef = useRef<Map<FairgroundSpotId, HTMLButtonElement>>(new Map());
 
   const [cameraMode, setCameraMode] = useState<CameraMode>('orbit');
-  const [speedMode, setSpeedMode] = useState<WalkSpeedMode>('fast');
   const [activeRide, setActiveRide] = useState<ActiveRide>('none');
   const [selectedSpot, setSelectedSpot] = useState<FairgroundSpotMeta | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
@@ -761,7 +762,7 @@ export const FairgroundScene3D: React.FC<FairgroundScene3DProps> = ({
       <div ref={mountRef} className="h-full w-full touch-none" />
 
       {/* Back to Park button */}
-      <div className="fixed top-16 left-4 z-20 flex items-center gap-2">
+      <div className="fixed top-[68px] left-3 z-20 flex items-center gap-2">
         <button
           type="button"
           onClick={() => {
@@ -782,8 +783,6 @@ export const FairgroundScene3D: React.FC<FairgroundScene3DProps> = ({
         onJoystickMove={(x, y) => {
           joystickRef.current = { x, y };
         }}
-        speedMode={speedMode}
-        onChangeSpeedMode={setSpeedMode}
         ridingLabel={rideLabel}
         onExitRide={() => {
           setActiveRide('none');

@@ -463,25 +463,7 @@ export const SmartPhone18: React.FC<SmartPhone18Props> = ({
     `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
   if (!isOpen) {
-    return (
-      <button
-        type="button"
-        onClick={() => onToggleOpen(true)}
-        aria-label="Abrir iPhone 18"
-        className="nav-pill-glass tap-spring fixed right-4 bottom-20 z-30 flex items-center gap-2 rounded-full px-3.5 py-2.5 text-slate-900 shadow-[0_10px_28px_rgba(15,42,52,0.22)] hover:bg-white sm:bottom-6 sm:right-5"
-      >
-        <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-slate-900 text-white">
-          <Smartphone className="h-3.5 w-3.5" />
-          {(policeAlertBanner || activeCall) && (
-            <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
-          )}
-        </span>
-        <div className="hidden text-left sm:block">
-          <div className="text-[11px] font-bold leading-none">iPhone 18</div>
-          <div className="mt-0.5 text-[9.5px] text-slate-500">191 · YouTube</div>
-        </div>
-      </button>
-    );
+    return null;
   }
 
   // LIVE TRANSPARENT AIMING CAMERA VIEWFINDER OVER THE 3D WORLD
