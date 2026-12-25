@@ -468,6 +468,7 @@ export default function App() {
         }}
         onOpenStore={enterStoreRoom}
         phoneActive={phoneOpen}
+        isHomeScene={activeScene === 'home'}
       />
 
       <OfflineToast />
