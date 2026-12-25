@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
-import { X } from 'lucide-react';
+import { Moon, Sun, Sunset, X } from 'lucide-react';
 import { EventModal, NewLifeModal } from './components/ActivityModal';
 import { CareerView } from './components/CareerView';
 import { CityScene3D } from './components/CityScene3D';
@@ -11,14 +11,17 @@ import { LocalSheetKind, LocalThingsSheet } from './components/LocalThingsSheet'
 import { LightingMood, MiradorView } from './components/MiradorView';
 import { OfflineToast } from './components/OfflineToast';
 import { OverviewView } from './components/OverviewView';
+import { SmartPhone18 } from './components/SmartPhone18';
 import { SocialView } from './components/SocialView';
 import { WardrobeView } from './components/WardrobeView';
 import { getSocialClass } from './data/worldMeta';
 import { useGameStore } from './hooks/useGameStore';
 import { CityBuildingId, CityBuildingMeta, TabId } from './types/game';
 
-// Lazy-loaded completely independent 3D Park scene (never loaded or mounted together with the City)
+// Strictly mutually exclusive lazy-loaded 3D rooms (City, Park, Fairground, and Home NEVER load together)
 const ParkScene3D = lazy(() => import('./components/ParkScene3D'));
+const FairgroundScene3D = lazy(() => import('./components/FairgroundScene3D'));
+const HomeInteriorScene3D = lazy(() => import('./components/HomeInteriorScene3D'));
 
 type ActiveSheet =
   | null
@@ -71,10 +74,17 @@ export default function App() {
     importSave,
   } = useGameStore();
 
-  const [activeScene, setActiveScene] = useState<'city' | 'park'>('city');
+  const [activeScene, setActiveScene] = useState<'city' | 'park' | 'fairground' | 'home'>('city');
+  const [homeState, setHomeState] = useState<{ kind: 'house' | 'condo'; title: string }>({
+    kind: 'house',
+    title: 'Casa Tropical Moderna',
+  });
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
   const [focusBuildingId, setFocusBuildingId] = useState<CityBuildingId | null>(null);
   const [showNewLife, setShowNewLife] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const [policeDispatchId, setPoliceDispatchId] = useState(0);
+  const [policeDismissId, setPoliceDismissId] = useState(0);
   const [lastSeenLogCount, setLastSeenLogCount] = useState<number>(state.logs.length);
   const [lightingMood, setLightingMood] = useState<LightingMood>('day');
   const socialClass = getSocialClass(
@@ -89,6 +99,17 @@ export default function App() {
   const enterParkRoom = () => {
     setActiveSheet(null);
     setActiveScene('park');
+  };
+
+  const enterFairgroundRoom = () => {
+    setActiveSheet(null);
+    setActiveScene('fairground');
+  };
+
+  const enterHomeRoom = (kind: 'house' | 'condo', title: string) => {
+    setHomeState({ kind, title });
+    setActiveSheet(null);
+    setActiveScene('home');
   };
 
   const exitParkRoom = () => {
@@ -213,7 +234,7 @@ export default function App() {
 
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#DCEFF2]">
-      {/* Strictly mutually exclusive 3D worlds: City and Park NEVER load or mount simultaneously */}
+      {/* Strictly mutually exclusive 3D worlds: City, Park, Fairground, and Home NEVER load simultaneously */}
       <div className="fixed inset-0 z-0">
         {activeScene === 'city' ? (
           <CityScene3D
@@ -222,12 +243,15 @@ export default function App() {
             lightingMood={lightingMood}
             onSelectBuilding={handleSelectBuilding}
             focusBuildingId={focusBuildingId}
+            holdingPhone={phoneOpen}
+            policeDispatchId={policeDispatchId}
+            policeDismissId={policeDismissId}
           />
-        ) : (
+        ) : activeScene === 'park' ? (
           <Suspense
             fallback={
               <div className="flex h-full w-full items-center justify-center bg-[#DDF3EC] text-sm font-semibold text-[#0B6E69]">
-                Abriendo Parque Lumpini 3D…
+                Abriendo Paseo Lumpini 3D…
               </div>
             }
           >
@@ -237,7 +261,48 @@ export default function App() {
               lightingMood={lightingMood}
               baht={state.baht}
               onPerformSpot={performParkSpot}
+              onEnterFairground={enterFairgroundRoom}
               onExitPark={exitParkRoom}
+              holdingPhone={phoneOpen}
+              policeDispatchId={policeDispatchId}
+              policeDismissId={policeDismissId}
+            />
+          </Suspense>
+        ) : activeScene === 'fairground' ? (
+          <Suspense
+            fallback={
+              <div className="flex h-full w-full items-center justify-center bg-[#DDF2F5] text-sm font-semibold text-[#0B6E69]">
+                Abriendo Feria de Juegos 3D…
+              </div>
+            }
+          >
+            <FairgroundScene3D
+              key="fairground-room"
+              appearance={state.appearance}
+              lightingMood={lightingMood}
+              baht={state.baht}
+              onPerformSpot={performParkSpot}
+              onBackToPark={enterParkRoom}
+              holdingPhone={phoneOpen}
+              policeDispatchId={policeDispatchId}
+              policeDismissId={policeDismissId}
+            />
+          </Suspense>
+        ) : (
+          <Suspense
+            fallback={
+              <div className="flex h-full w-full items-center justify-center bg-[#F3EDE1] text-sm font-semibold text-[#0B6E69]">
+                Entrando a tu residencia 3D…
+              </div>
+            }
+          >
+            <HomeInteriorScene3D
+              key={`home-room-${homeState.kind}`}
+              kind={homeState.kind}
+              title={homeState.title}
+              appearance={state.appearance}
+              holdingPhone={phoneOpen}
+              onExitHome={exitParkRoom}
             />
           </Suspense>
         )}
@@ -247,16 +312,47 @@ export default function App() {
       <HeaderBar
         baht={state.baht}
         day={state.day}
-        socialClassLabel={activeScene === 'park' ? 'Parque 3D' : socialClass.current.label}
+        socialClassLabel={
+          activeScene === 'home'
+            ? homeState.kind === 'condo'
+              ? 'Apartamento 3D'
+              : 'Casa 3D'
+            : activeScene === 'fairground'
+              ? 'Feria 3D'
+              : activeScene === 'park'
+                ? 'Parque 3D'
+                : socialClass.current.label
+        }
         onAdvanceDay={advanceDay}
         overWebGL={!activeSheet}
       />
 
-      {/* Quiet hint at top-left when viewing unobstructed 3D city */}
-      {activeScene === 'city' && !activeSheet && (
-        <div className="pointer-events-none fixed top-16 left-4 z-20 hidden sm:block">
-          <div className="nav-pill-glass rounded-full px-3.5 py-1.5 text-xs font-medium text-slate-700">
-            Toca un edificio o «Entrar Parque» · Arrastra para girar
+      {/* Compact live Sun / Sunset / Cratered Moon sky switcher over outdoor 3D scenes */}
+      {!activeSheet && activeScene !== 'home' && (
+        <div className="fixed top-28 right-4 z-20 flex flex-col gap-1">
+          <div className="nav-pill-glass flex items-center gap-0.5 rounded-full p-1">
+            {[
+              { id: 'day', label: 'Día', icon: Sun },
+              { id: 'dusk', label: 'Tarde', icon: Sunset },
+              { id: 'night', label: 'Noche', icon: Moon },
+            ].map((m) => {
+              const Icon = m.icon;
+              const active = lightingMood === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  title={m.label}
+                  aria-label={`Cambiar cielo a ${m.label}`}
+                  onClick={() => setLightingMood(m.id as LightingMood)}
+                  className={`tap-spring flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
+                    active ? 'bg-[#0B6E69] text-white' : 'text-slate-700 hover:bg-white/80'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -318,13 +414,22 @@ export default function App() {
                         Cambia tu género, ropa y accesorios 3D en la Boutique Siam
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveSheet('wardrobe')}
-                      className="tap-spring min-h-[38px] rounded-xl bg-[#0B6E69] px-4 text-xs font-semibold text-white hover:bg-[#095955]"
-                    >
-                      Abrir ropa y estilo
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => enterHomeRoom('house', 'Casa Tropical Moderna')}
+                        className="tap-spring min-h-[38px] rounded-xl bg-[#C88A1E] px-4 text-xs font-semibold text-white hover:bg-[#AE7617]"
+                      >
+                        Entrar a mi Casa 3D
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveSheet('wardrobe')}
+                        className="tap-spring min-h-[38px] rounded-xl bg-[#0B6E69] px-4 text-xs font-semibold text-white hover:bg-[#095955]"
+                      >
+                        Abrir ropa y estilo
+                      </button>
+                    </div>
                   </div>
                   <OverviewView
                     state={state}
@@ -346,6 +451,7 @@ export default function App() {
                   onPerformActivity={performLocalActivity}
                   onBuyHome={buyNeighborhoodHome}
                   onEnterPark={enterParkRoom}
+                  onEnterHome={enterHomeRoom}
                 />
               )}
 
@@ -428,6 +534,30 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* Interactive Titanium iPhone 18 Pro (calls, SMS, 191 police dispatch/retire, live camera, YouTube, PromptPay & GPS) */}
+      <SmartPhone18
+        isOpen={phoneOpen}
+        onToggleOpen={setPhoneOpen}
+        state={state}
+        activeScene={activeScene}
+        lightingMood={lightingMood}
+        onChangeMood={setLightingMood}
+        onDispatchPolice={() => {
+          setActiveSheet(null);
+          setPoliceDispatchId((n) => n + 1);
+        }}
+        onDismissPolice={() => setPoliceDismissId((n) => n + 1)}
+        onJumpToBuilding={(id) => {
+          setActiveScene('city');
+          setActiveSheet(null);
+          setFocusBuildingId(id);
+        }}
+        onOpenBank={() => setActiveSheet('bank')}
+        onOpenHospital={() => setActiveSheet('hospital')}
+        onEnterPark={enterParkRoom}
+        onEnterHome={enterHomeRoom}
+      />
 
       {/* Single compact translucent bar with status, notifications & 3 floating bubbles menu */}
       <GlassNavDock

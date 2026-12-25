@@ -26,6 +26,7 @@ import {
   ContactPerson,
   DockPreferences,
   DutyFreeItem,
+  FairgroundSpotMeta,
   FlightRoute,
   GameState,
   LifeEventChoice,
@@ -1433,7 +1434,7 @@ export function useGameStore() {
   );
 
   const performParkSpot = useCallback(
-    (spot: ParkSpotMeta) => {
+    (spot: ParkSpotMeta | FairgroundSpotMeta) => {
       if (state.baht < spot.cost) {
         flash(`Necesitas ${formatBaht(spot.cost)} para «${spot.name}».`, 'warning');
         return;
@@ -1442,6 +1443,11 @@ export function useGameStore() {
         flash('Toma un Cha Yen o descansa en el pabellón.', 'warning');
         return;
       }
+      const isFair =
+        spot.id === 'ferris' ||
+        spot.id === 'carousel' ||
+        spot.id === 'boat_lake' ||
+        spot.id === 'ticket_booth';
       setState((prev) => ({
         ...prev,
         baht: prev.baht - spot.cost,
@@ -1455,7 +1461,7 @@ export function useGameStore() {
         logs: appendLog(
           prev.logs,
           prev.day,
-          `Parque Lumpini · ${spot.name}.`,
+          `${isFair ? 'Feria de Juegos' : 'Parque Lumpini'} · ${spot.name}.`,
           spot.cost > 0 ? `-${formatBaht(spot.cost)}` : 'Gratis',
           'positive'
         ),

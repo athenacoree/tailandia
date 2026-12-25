@@ -8,20 +8,40 @@ import {
   makeMat,
   syncCharacterAppearance,
 } from './characterBuilder';
+import {
+  createBarkTexture,
+  createFoliageTexture,
+  createGrassTexture,
+  createWaterTexture,
+} from './worldAtmosphere';
+import { BoxCollider, createBoxCollider } from './collision';
+import {
+  buildModernETukTuk,
+  buildModernLuxurySUV,
+  buildModernPoliceSUV,
+  buildModernRiverCatamaran,
+  buildModernSportsSedan,
+  ModernVehicleHandles,
+  PoliceSUVHandles,
+} from './modernVehicles';
 
 export interface CityHandles {
   root: THREE.Group;
   buildingTargets: Map<CityBuildingId, THREE.Object3D>;
+  colliders: BoxCollider[];
   groundMesh: THREE.Mesh;
   player: ArticulatedCharacter;
+  dispatchedPolice: ArticulatedCharacter;
   npcs: { char: ArticulatedCharacter; path: THREE.Vector3[]; seg: number; t: number; speed: number }[];
-  tuktuk: THREE.Group;
-  songthaew: THREE.Group;
-  patrolCar: THREE.Group;
+  tuktuk: ModernVehicleHandles;
+  sportsSedan: ModernVehicleHandles;
+  luxurySuv: ModernVehicleHandles;
+  policeSuv: PoliceSUVHandles;
   skytrain: THREE.Group;
   boat: THREE.Group;
   ripple: THREE.Mesh;
   waterMesh: THREE.Mesh;
+  waterTexture: THREE.CanvasTexture;
   updatePlayerAppearance: (appearance: CharacterAppearance) => void;
   dispose: () => void;
 }
@@ -467,30 +487,32 @@ function buildBuildingGroup(meta: CityBuildingMeta): THREE.Group {
     globe2.position.set(-1.55, 1.05, -1.08);
     g.add(deck, basin, rim, water, spire, terrace, glassRail, pergola, crown, globe1, globe2);
   } else if (meta.id === 'police') {
-    // Sleek Tourist Police Station / Booth with blue-red beacon & golden shield emblem
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2.85, 2.05, 2.2), makeMat('#F8FAFC', 0.62, 0.08));
-    body.position.y = 1.16;
+    // Authentic Royal Police Station with crisp white & burgundy-maroon livery band, golden shield & dual LED lightbar
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.9, 2.08, 2.24), makeMat('#F8FAFC', 0.56, 0.1));
+    body.position.y = 1.18;
     body.castShadow = true;
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.42, 2.26), makeMat('#1E3A5F', 0.48, 0.2));
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.96, 0.44, 2.3), makeMat('#6E1D2A', 0.42, 0.2));
     stripe.position.y = 1.62;
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.22, 2.5), makeMat('#0F172A', 0.42, 0.35));
-    roof.position.y = 2.3;
-    const win = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.85, 0.08), makeMat('#7EC3DC', 0.16, 0.46));
-    win.position.set(0, 0.92, 1.12);
-    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.12, 6), goldMat);
+    const goldBand = new THREE.Mesh(new THREE.BoxGeometry(2.98, 0.08, 2.32), goldMat);
+    goldBand.position.y = 1.38;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.22, 2.54), makeMat('#111827', 0.42, 0.35));
+    roof.position.y = 2.34;
+    const win = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.85, 0.08), makeMat('#7EC3DC', 0.14, 0.52));
+    win.position.set(0, 0.92, 1.14);
+    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.12, 8), goldMat);
     shield.rotation.x = Math.PI / 2;
-    shield.position.set(0, 1.66, 1.18);
+    shield.position.set(0, 1.66, 1.2);
     const beaconB = new THREE.Mesh(
-      new THREE.BoxGeometry(0.45, 0.2, 0.24),
-      makeMat('#3B82F6', 0.2, 0.1, { emissive: '#2563EB', emissiveIntensity: 0.95 })
+      new THREE.BoxGeometry(0.45, 0.18, 0.22),
+      makeMat('#3B82F6', 0.2, 0.1, { emissive: '#2563EB', emissiveIntensity: 1.0 })
     );
-    beaconB.position.set(-0.24, 2.52, 0.4);
+    beaconB.position.set(-0.24, 2.54, 0.42);
     const beaconR = new THREE.Mesh(
-      new THREE.BoxGeometry(0.45, 0.2, 0.24),
-      makeMat('#EF4444', 0.2, 0.1, { emissive: '#DC2626', emissiveIntensity: 0.95 })
+      new THREE.BoxGeometry(0.45, 0.18, 0.22),
+      makeMat('#EF4444', 0.2, 0.1, { emissive: '#DC2626', emissiveIntensity: 1.0 })
     );
-    beaconR.position.set(0.24, 2.52, 0.4);
-    g.add(body, stripe, roof, win, shield, beaconB, beaconR);
+    beaconR.position.set(0.24, 2.54, 0.42);
+    g.add(body, stripe, goldBand, roof, win, shield, beaconB, beaconR);
   } else if (meta.id === 'park') {
     // Lush park portal inviting the player to tap & enter the independent 3D Park room
     const pond = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.08, 22), makeMat('#38B2C8', 0.12, 0.28));
@@ -531,24 +553,34 @@ export function buildMiniCity(initialAppearance: CharacterAppearance): CityHandl
   const root = new THREE.Group();
   const buildingTargets = new Map<CityBuildingId, THREE.Object3D>();
 
-  // Extended sunlit tropical landscape fading smoothly into bright horizon fog
-  const groundMesh = new THREE.Mesh(new THREE.CircleGeometry(86, 56), makeMat('#DDF0E5', 0.94, 0.0));
+  // Extended sunlit tropical landscape with rich procedural grass texture
+  const grassTex = createGrassTexture(24, '#C4E4CE');
+  const groundMesh = new THREE.Mesh(
+    new THREE.CircleGeometry(96, 56),
+    makeMat('#FFFFFF', 0.94, 0.0, { map: grassTex })
+  );
   groundMesh.rotation.x = -Math.PI / 2;
   groundMesh.receiveShadow = true;
   groundMesh.name = 'ground';
   root.add(groundMesh);
 
-  const lawn = new THREE.Mesh(new THREE.BoxGeometry(39, 0.06, 33), makeMat('#CDE7D8', 0.92, 0.0));
+  const lawn = new THREE.Mesh(
+    new THREE.BoxGeometry(39, 0.06, 33),
+    makeMat('#FFFFFF', 0.92, 0.0, { map: createGrassTexture(10, '#BFE0C8') })
+  );
   lawn.position.set(2.4, 0.01, 0.6);
   lawn.receiveShadow = true;
   root.add(lawn);
 
-  // Chao Phraya river channel on the west edge
+  // Chao Phraya river channel on the west edge with calm linear-scrolling wave texture
+  const waterTexture = createWaterTexture(2, 16).clone();
+  waterTexture.needsUpdate = true;
   const waterMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(6.4, 0.05, 102),
-    makeMat('#47B3C9', 0.14, 0.28, { transparent: true, opacity: 0.92 })
+    new THREE.PlaneGeometry(6.4, 108),
+    makeMat('#FFFFFF', 0.14, 0.24, { map: waterTexture, transparent: true, opacity: 0.92 })
   );
-  waterMesh.position.set(-20.6, 0.02, 0);
+  waterMesh.rotation.x = -Math.PI / 2;
+  waterMesh.position.set(-20.6, 0.04, 0);
   root.add(waterMesh);
 
   const bankR = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.18, 102), makeMat('#ECE0C8', 0.88, 0.0));
@@ -657,12 +689,19 @@ export function buildMiniCity(initialAppearance: CharacterAppearance): CityHandl
     root.add(pad, body, roof, door, win);
   });
 
-  // Build all 19 interactive composite buildings
+  // Build all 19 interactive composite buildings + solid AABB colliders
+  const colliders: BoxCollider[] = [];
   CITY_BUILDINGS.forEach((meta) => {
     const bGroup = buildBuildingGroup(meta);
     root.add(bGroup);
     buildingTargets.set(meta.id, bGroup);
+    // Solid footprint collider so player/camera can never enter or clip inside buildings
+    colliders.push(
+      createBoxCollider(meta.position.x, meta.position.z, meta.footprint.w, meta.footprint.d, 0.28)
+    );
   });
+  // Solid collider along river bank so player cannot walk into the water channel
+  colliders.push({ minX: -40, maxX: -16.8, minZ: -60, maxZ: 60 });
 
   // Lush rounded tropical trees (InstancedMesh)
   const trunkGeo = new THREE.CylinderGeometry(0.1, 0.14, 1.15, 8);
@@ -697,8 +736,16 @@ export function buildMiniCity(initialAppearance: CharacterAppearance): CityHandl
     [-1.0, 20, 1.28],
     [12.0, 20, 1.3],
   ];
-  const trunks = new THREE.InstancedMesh(trunkGeo, makeMat('#9B7554', 0.9, 0.0), treePositions.length);
-  const crowns = new THREE.InstancedMesh(crownGeo, makeMat('#FFFFFF', 0.82, 0.0), treePositions.length);
+  const trunks = new THREE.InstancedMesh(
+    trunkGeo,
+    makeMat('#FFFFFF', 0.92, 0.0, { map: createBarkTexture() }),
+    treePositions.length
+  );
+  const crowns = new THREE.InstancedMesh(
+    crownGeo,
+    makeMat('#FFFFFF', 0.82, 0.0, { map: createFoliageTexture() }),
+    treePositions.length
+  );
   const dummy = new THREE.Object3D();
   const cTmp = new THREE.Color();
   const greens = ['#3C9E76', '#4EB27E', '#60BD87', '#35896B'];
@@ -737,91 +784,24 @@ export function buildMiniCity(initialAppearance: CharacterAppearance): CityHandl
   skytrain.position.set(-12, 3.25, -14.8);
   root.add(skytrain);
 
-  // Cute mini blue/gold Tuk-Tuk cruising the main avenue
-  const tuktuk = new THREE.Group();
-  const ttBody = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.46, 0.66), makeMat('#0284C7', 0.4, 0.3));
-  ttBody.position.y = 0.34;
-  const ttRoof = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.12, 0.68), makeMat('#FBBF24', 0.42, 0.2));
-  ttRoof.position.y = 0.86;
-  const ttCab = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.42, 0.58), makeMat('#E0F2FE', 0.22, 0.32));
-  ttCab.position.set(-0.08, 0.64, 0);
-  const wheelGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.1, 10);
-  const wheelMat = makeMat('#1E293B', 0.85, 0.1);
-  [
-    [-0.36, 0.16, 0.32],
-    [-0.36, 0.16, -0.32],
-    [0.42, 0.16, 0],
-  ].forEach(([wx, wy, wz]) => {
-    const w = new THREE.Mesh(wheelGeo, wheelMat);
-    w.rotation.x = Math.PI / 2;
-    w.position.set(wx, wy, wz);
-    tuktuk.add(w);
-  });
-  tuktuk.add(ttBody, ttRoof, ttCab);
-  tuktuk.position.set(-12, 0, -6.8);
-  root.add(tuktuk);
+  // Ultra-modern 2026 sculpted & textured vehicles
+  const tuktuk = buildModernETukTuk();
+  tuktuk.group.position.set(-12, 0, -6.8);
+  root.add(tuktuk.group);
 
-  // Second local vehicle: green-and-gold Songthaew cruising the south avenue
-  const songthaew = new THREE.Group();
-  const sgBody = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.62, 0.84), makeMat('#0B6E69', 0.42, 0.26));
-  sgBody.position.y = 0.44;
-  const sgRoof = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.12, 0.86), makeMat('#FDE68A', 0.5, 0.14));
-  sgRoof.position.y = 0.96;
-  const sgCab = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.78), makeMat('#BAE6FD', 0.2, 0.36));
-  sgCab.position.set(0.45, 0.68, 0);
-  [
-    [-0.5, 0.16, 0.42],
-    [-0.5, 0.16, -0.42],
-    [0.5, 0.16, 0.42],
-    [0.5, 0.16, -0.42],
-  ].forEach(([wx, wy, wz]) => {
-    const w = new THREE.Mesh(wheelGeo, wheelMat);
-    w.rotation.x = Math.PI / 2;
-    w.position.set(wx, wy, wz);
-    songthaew.add(w);
-  });
-  songthaew.add(sgBody, sgRoof, sgCab);
-  songthaew.position.set(14, 0, 9.2);
-  root.add(songthaew);
+  const sportsSedan = buildModernSportsSedan();
+  sportsSedan.group.position.set(14, 0, 9.2);
+  root.add(sportsSedan.group);
 
-  // Police Patrol Car with blue/red flashing lightbar cruising the residential avenue
-  const patrolCar = new THREE.Group();
-  const pcLower = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.42, 0.88), makeMat('#FFFFFF', 0.34, 0.32));
-  pcLower.position.y = 0.32;
-  const pcCabin = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.34, 0.78), makeMat('#1E3A5F', 0.32, 0.4));
-  pcCabin.position.set(-0.08, 0.68, 0);
-  const pcLightB = new THREE.Mesh(
-    new THREE.BoxGeometry(0.24, 0.14, 0.34),
-    makeMat('#3B82F6', 0.2, 0.1, { emissive: '#2563EB', emissiveIntensity: 0.95 })
-  );
-  pcLightB.position.set(-0.08, 0.9, -0.18);
-  const pcLightR = new THREE.Mesh(
-    new THREE.BoxGeometry(0.24, 0.14, 0.34),
-    makeMat('#EF4444', 0.2, 0.1, { emissive: '#DC2626', emissiveIntensity: 0.95 })
-  );
-  pcLightR.position.set(-0.08, 0.9, 0.18);
-  [
-    [-0.54, 0.16, 0.44],
-    [-0.54, 0.16, -0.44],
-    [0.54, 0.16, 0.44],
-    [0.54, 0.16, -0.44],
-  ].forEach(([wx, wy, wz]) => {
-    const w = new THREE.Mesh(wheelGeo, wheelMat);
-    w.rotation.x = Math.PI / 2;
-    w.position.set(wx, wy, wz);
-    patrolCar.add(w);
-  });
-  patrolCar.add(pcLower, pcCabin, pcLightB, pcLightR);
-  patrolCar.position.set(-10, 0, 14.8);
-  root.add(patrolCar);
+  const luxurySuv = buildModernLuxurySUV();
+  luxurySuv.group.position.set(8, 0, 2.2);
+  root.add(luxurySuv.group);
 
-  // Wooden river boat along Chao Phraya
-  const boat = new THREE.Group();
-  const hull = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.26, 2.2), makeMat('#8C5A34', 0.78, 0.05));
-  hull.position.y = 0.16;
-  const bRoof = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 1.35), makeMat('#FEF3C7', 0.7, 0.04));
-  bRoof.position.y = 0.68;
-  boat.add(hull, bRoof);
+  const policeSuv = buildModernPoliceSUV();
+  policeSuv.group.position.set(-10, 0, 14.8);
+  root.add(policeSuv.group);
+
+  const boat = buildModernRiverCatamaran();
   boat.position.set(-20.6, 0.02, 4);
   root.add(boat);
 
@@ -845,41 +825,95 @@ export function buildMiniCity(initialAppearance: CharacterAppearance): CityHandl
   player.group.position.set(-8.6, 0, 2.2);
   root.add(player.group);
 
-  // Strolling NPC citizens + 2 patrolling 3D Police Officers
+  // Dispatchable Royal Police Officer (hidden near station until player calls 191/1155!)
+  const dispatchedPolice = buildPoliceOfficer(1.02, 'royal');
+  dispatchedPolice.group.position.set(13.8, 0, 14.0);
+  dispatchedPolice.group.visible = false;
+  root.add(dispatchedPolice.group);
+
+  // Strolling NPC citizens with varied hairstyles + authentic Royal & Tourist Police officers on clean road centerlines
   const npcConfigs: { char: ArticulatedCharacter; path: THREE.Vector3[]; speed: number }[] = [
     {
       char: buildCompositeCharacter(
-        { gender: 'female', skinColor: '#F2C9A8', hairColor: '#1E212B', outfitId: 'out_traditional', accessoryId: 'acc_garland' },
-        0.92
+        {
+          gender: 'female',
+          skinColor: '#F2C9A8',
+          hairColor: '#1B1E28',
+          hairStyle: 'ponytail',
+          outfitId: 'out_traditional',
+          accessoryId: 'acc_garland',
+        },
+        0.95
       ),
-      path: [new THREE.Vector3(-12, 0, -6.8), new THREE.Vector3(7.6, 0, -6.8), new THREE.Vector3(7.6, 0, 9.2)],
-      speed: 1.35,
+      path: [
+        new THREE.Vector3(-12.5, 0, -6.8),
+        new THREE.Vector3(7.6, 0, -6.8),
+        new THREE.Vector3(7.6, 0, 9.2),
+        new THREE.Vector3(-7.6, 0, 9.2),
+        new THREE.Vector3(-7.6, 0, -6.8),
+      ],
+      speed: 1.05,
     },
     {
       char: buildCompositeCharacter(
-        { gender: 'male', skinColor: '#DFAC82', hairColor: '#1E212B', outfitId: 'out_student', accessoryId: 'acc_bag' },
-        0.92
+        {
+          gender: 'male',
+          skinColor: '#DFAC82',
+          hairColor: '#463125',
+          hairStyle: 'short_crop',
+          outfitId: 'out_student',
+          accessoryId: 'acc_bag',
+        },
+        0.95
       ),
-      path: [new THREE.Vector3(-7.6, 0, -6.5), new THREE.Vector3(-7.6, 0, 9.2), new THREE.Vector3(1.4, 0, 9.2)],
-      speed: 1.5,
+      path: [
+        new THREE.Vector3(-7.6, 0, -6.8),
+        new THREE.Vector3(-7.6, 0, 9.2),
+        new THREE.Vector3(1.4, 0, 9.2),
+        new THREE.Vector3(1.4, 0, 14.8),
+        new THREE.Vector3(-7.6, 0, 14.8),
+      ],
+      speed: 1.15,
     },
     {
       char: buildCompositeCharacter(
-        { gender: 'female', skinColor: '#C68B5F', hairColor: '#463125', outfitId: 'out_island', accessoryId: 'acc_hat' },
-        0.92
+        {
+          gender: 'female',
+          skinColor: '#C68B5F',
+          hairColor: '#7C5438',
+          hairStyle: 'bob',
+          outfitId: 'out_island',
+          accessoryId: 'acc_none',
+        },
+        0.94
       ),
-      path: [new THREE.Vector3(14.0, 0, 9.2), new THREE.Vector3(14.0, 0, -6.8), new THREE.Vector3(7.6, 0, -6.8)],
-      speed: 1.2,
+      path: [
+        new THREE.Vector3(14.0, 0, 9.2),
+        new THREE.Vector3(14.0, 0, -6.8),
+        new THREE.Vector3(7.6, 0, -6.8),
+        new THREE.Vector3(7.6, 0, 9.2),
+      ],
+      speed: 1.02,
     },
     {
-      char: buildPoliceOfficer(0.96),
-      path: [new THREE.Vector3(14.0, 0, 14.4), new THREE.Vector3(14.0, 0, 2.2), new THREE.Vector3(7.6, 0, 2.2)],
-      speed: 1.45,
+      char: buildPoliceOfficer(0.98, 'royal'),
+      path: [
+        new THREE.Vector3(14.0, 0, 14.8),
+        new THREE.Vector3(14.0, 0, 2.2),
+        new THREE.Vector3(7.6, 0, 2.2),
+        new THREE.Vector3(7.6, 0, 14.8),
+      ],
+      speed: 1.12,
     },
     {
-      char: buildPoliceOfficer(0.96),
-      path: [new THREE.Vector3(-7.6, 0, 2.2), new THREE.Vector3(-7.6, 0, -6.8), new THREE.Vector3(1.4, 0, -6.8)],
-      speed: 1.35,
+      char: buildPoliceOfficer(0.98, 'tourist'),
+      path: [
+        new THREE.Vector3(-7.6, 0, 2.2),
+        new THREE.Vector3(-7.6, 0, -6.8),
+        new THREE.Vector3(1.4, 0, -6.8),
+        new THREE.Vector3(1.4, 0, 2.2),
+      ],
+      speed: 1.08,
     },
   ];
   const npcs = npcConfigs.map((cfg) => {
@@ -893,6 +927,11 @@ export function buildMiniCity(initialAppearance: CharacterAppearance): CityHandl
   };
 
   const dispose = () => {
+    waterTexture.dispose();
+    tuktuk.dispose();
+    sportsSedan.dispose();
+    luxurySuv.dispose();
+    policeSuv.dispose();
     root.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
         obj.geometry.dispose();
@@ -905,16 +944,20 @@ export function buildMiniCity(initialAppearance: CharacterAppearance): CityHandl
   return {
     root,
     buildingTargets,
+    colliders,
     groundMesh,
     player,
+    dispatchedPolice,
     npcs,
     tuktuk,
-    songthaew,
-    patrolCar,
+    sportsSedan,
+    luxurySuv,
+    policeSuv,
     skytrain,
     boat,
     ripple,
     waterMesh,
+    waterTexture,
     updatePlayerAppearance,
     dispose,
   };

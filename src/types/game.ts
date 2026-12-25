@@ -6,6 +6,14 @@ export type SeasonKind = 'sunny' | 'monsoon' | 'cool' | 'songkran' | 'lantern';
 
 export type GenderOption = 'female' | 'male' | 'neutral';
 
+export type HairStyleId =
+  | 'bob'
+  | 'long_wave'
+  | 'ponytail'
+  | 'bun'
+  | 'short_crop'
+  | 'fade_part';
+
 export type CityBuildingId =
   | 'house'
   | 'house_teak'
@@ -41,6 +49,7 @@ export interface CharacterAppearance {
   gender: GenderOption;
   skinColor: string;
   hairColor: string;
+  hairStyle?: HairStyleId;
   outfitId: string;
   accessoryId: string;
 }
@@ -118,9 +127,7 @@ export interface CityBuildingMeta {
 
 export type ParkSpotId =
   | 'fountain'
-  | 'ferris'
-  | 'carousel'
-  | 'boat_lake'
+  | 'skate_plaza'
   | 'tea_stall'
   | 'mango_stall'
   | 'flower_stall'
@@ -128,13 +135,33 @@ export type ParkSpotId =
   | 'stage'
   | 'playground'
   | 'pavilion'
+  | 'fairground_gate'
   | 'exit_gate';
 
 export interface ParkSpotMeta {
   id: ParkSpotId;
   name: string;
   shortLabel: string;
-  category: 'atraccion' | 'puesto' | 'agua' | 'cultura' | 'salida';
+  category: 'atraccion' | 'puesto' | 'agua' | 'cultura' | 'deporte' | 'portal' | 'salida';
+  description: string;
+  actionLabel: string;
+  cost: number;
+  energy?: number;
+  health?: number;
+  sanuk?: number;
+  karma?: number;
+  reputation?: number;
+  position: { x: number; z: number };
+  footprint: { w: number; d: number; h: number };
+}
+
+export type FairgroundSpotId = 'ferris' | 'carousel' | 'boat_lake' | 'ticket_booth' | 'back_to_park';
+
+export interface FairgroundSpotMeta {
+  id: FairgroundSpotId;
+  name: string;
+  shortLabel: string;
+  category: 'juego' | 'agua' | 'info' | 'salida';
   description: string;
   actionLabel: string;
   cost: number;

@@ -1,11 +1,16 @@
 import { RegionInfo } from '../types/game';
+import bangkokDawn from '../assets/images/scene_bangkok_dawn_1798140478173.jpg';
+import airportHub from '../assets/images/scene_airport_hub_1798140478530.jpg';
+import northMountains from '../assets/images/scene_north_mountains_1798140479242.jpg';
+import islandCoast from '../assets/images/scene_island_coast_1798140479262.jpg';
+import nightMarket from '../assets/images/scene_night_market_1798140479951.jpg';
 
 export const SCENE_IMAGES = {
-  bangkokDawn: '/src/assets/images/scene_bangkok_dawn_1798140478173.jpg',
-  airportHub: '/src/assets/images/scene_airport_hub_1798140478530.jpg',
-  northMountains: '/src/assets/images/scene_north_mountains_1798140479242.jpg',
-  islandCoast: '/src/assets/images/scene_island_coast_1798140479262.jpg',
-  nightMarket: '/src/assets/images/scene_night_market_1798140479951.jpg',
+  bangkokDawn,
+  airportHub,
+  northMountains,
+  islandCoast,
+  nightMarket,
 };
 
 export const REGIONS: RegionInfo[] = [

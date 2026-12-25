@@ -1,6 +1,7 @@
 import React from 'react';
 import { Camera, Coffee, Coins, Compass, Moon, Sparkles, Sun, Sunset, Trees } from 'lucide-react';
 import { formatBaht } from '../hooks/useGameStore';
+import { SCENE_IMAGES } from '../data/regions';
 import { GameState } from '../types/game';
 import { LocalActivityItem } from '../data/localCatalog';
 
@@ -67,9 +68,9 @@ const MIRADOR_ACTIONS: (LocalActivityItem & { icon: React.ComponentType<{ classN
 ];
 
 const MOOD_IMAGES: Record<LightingMood, string> = {
-  day: '/src/assets/images/scene_bangkok_dawn_1798140478173.jpg',
-  dusk: '/src/assets/images/scene_north_mountains_1798140479242.jpg',
-  night: '/src/assets/images/scene_night_market_1798140479951.jpg',
+  day: SCENE_IMAGES.bangkokDawn,
+  dusk: SCENE_IMAGES.northMountains,
+  night: SCENE_IMAGES.nightMarket,
 };
 
 export const MiradorView: React.FC<MiradorViewProps> = ({

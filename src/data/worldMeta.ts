@@ -1,6 +1,7 @@
 import {
   AccessoryItem,
   CityBuildingMeta,
+  HairStyleId,
   OutfitItem,
   ShortCourse,
   SocialClassInfo,
@@ -14,10 +15,21 @@ export const SKIN_TONES = [
 ];
 
 export const HAIR_COLORS = [
-  { id: 'obsidian', label: 'Negro natural', hex: '#1E212B' },
+  { id: 'obsidian', label: 'Negro natural', hex: '#1B1E28' },
   { id: 'espresso', label: 'Castaño oscuro', hex: '#463125' },
-  { id: 'chestnut', label: 'Castaño miel', hex: '#7A5238' },
-  { id: 'plum', label: 'Tinte moderno', hex: '#5D3551' },
+  { id: 'chestnut', label: 'Castaño miel', hex: '#7C5438' },
+  { id: 'blonde', label: 'Rubio dorado', hex: '#C99F65' },
+  { id: 'auburn', label: 'Cobrizo suave', hex: '#8A4331' },
+  { id: 'plum', label: 'Borgoña moderno', hex: '#5D3551' },
+];
+
+export const HAIR_STYLES: { id: HairStyleId; label: string; hint: string }[] = [
+  { id: 'bob', label: 'Bob liso', hint: 'Frente despejada' },
+  { id: 'long_wave', label: 'Melena larga', hint: 'Ondas suaves' },
+  { id: 'ponytail', label: 'Coleta alta', hint: 'Joven y fresca' },
+  { id: 'bun', label: 'Moño alto', hint: 'Elegante' },
+  { id: 'short_crop', label: 'Corte moderno', hint: 'Texturizado' },
+  { id: 'fade_part', label: 'Clásico raya', hint: 'Degradado limpio' },
 ];
 
 export const OUTFITS: OutfitItem[] = [
